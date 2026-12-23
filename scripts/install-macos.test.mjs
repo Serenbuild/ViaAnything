@@ -13,7 +13,10 @@ function stub({arch="arm64",swift=false}={}){
    uname:'if [ "$1" = -s ]; then echo Darwin; else echo '+arch+'; fi',
    xcrun:swift?'echo /Library/Developer/CommandLineTools/usr/bin/swiftc':'exit 1',
    "xcode-select":'echo APPLE_SYSTEM_PROMPT >&2',
-   curl:'echo SHOULD_NOT_FETCH >&2; exit 99'
+   curl:'echo SHOULD_NOT_FETCH >&2; exit 99',
+   // Never reach the host's rustup: with a temporary HOME it would download a toolchain.
+   cargo:'exit 1',
+   rustc:'exit 1'
  })) writeFileSync(resolve(dir,"bin",name),"#!/bin/sh\n"+body+"\n",{mode:0o755});
  return {dir,env:{...process.env,HOME:resolve(dir,"home"),PATH:resolve(dir,"bin")+":"+process.env.PATH}};
 }
