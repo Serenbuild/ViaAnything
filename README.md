@@ -1,68 +1,75 @@
 # LaunchAnything
 
-**一个启动台，按你指定的代理启动桌面应用。**
-
-[**简体中文**](README.md) · [**English**](README.en.md) · [下载与版本](https://github.com/Serenbuild/launchanything/releases) · [反馈问题](https://github.com/Serenbuild/launchanything/issues) · [MIT License](LICENSE)
-
 [![macOS CI](https://github.com/Serenbuild/launchanything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/launchanything/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Serenbuild/launchanything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/launchanything/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
+![macOS 12+](https://img.shields.io/badge/macOS-12%2B-30383c?style=flat&logo=apple&logoColor=white)
+![Apple Silicon | Intel](https://img.shields.io/badge/arch-Apple_Silicon_%7C_Intel-456a76?style=flat)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat&logo=tauri&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-087ea4?style=flat&logo=react&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-stable-327b94?style=flat&logo=rust&logoColor=white)
 
-LaunchAnything 是一款**轻量、隐私优先的跨平台桌面代理启动器**：为不同 APP 设置自己的 HTTP / SOCKS5 本地代理，按需启动应用，**不修改系统全局代理**。界面采用 React、TypeScript、Tailwind 与 shadcn/ui 设计规范，使用简洁的玫瑰粉色系，支持中文 / English 即时切换。
+**One launchpad. Launch desktop apps with the proxy you choose.**
 
-> **发行状态：** v0.1.0 提供 macOS Apple Silicon 和 Intel 两种原生架构的 DMG。**两套都未经 Apple 签名与公证，属于开发者 Pre-release，非正式稳定版。**
+**English** · [简体中文](README.zh-CN.md) · [Downloads & versions](https://github.com/Serenbuild/launchanything/releases) · [Report an issue](https://github.com/Serenbuild/launchanything/issues) · [MIT License](LICENSE)
 
-## 下载与安装
-> **Mac 下载入口（未签名 Pre-release）：** [Apple Silicon arm64 DMG](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64 DMG](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [下载与 SHA-256 校验](https://github.com/Serenbuild/launchanything/releases/tag/v0.1.0)。按芯片选择，均无需本地编译；首次启动仅在确认下载可信且属于未识别开发者拦截时，对该应用执行“仍要打开”。
+LaunchAnything is a **lightweight, privacy-first, cross-platform desktop proxy launcher**. Assign reusable local HTTP / SOCKS5 profiles to individual apps and start them with the chosen proxy settings **without changing the system-wide proxy**. Its React, TypeScript, Tailwind and shadcn-style UI has a minimal rose theme and instant Simplified Chinese / English switching.
 
-### Mac 快捷安装：复制一条命令
+> **Release status:** v0.1.0 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.**
 
-**macOS Apple Silicon（M 系列）现在可以不预装 Git、Homebrew、Node.js 或 Rust，直接通过官方脚本从源码安装。**
+## Download and install
+> **Prebuilt macOS developer DMGs:** [Apple Silicon arm64](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [Downloads and SHA-256 checksums](https://github.com/Serenbuild/launchanything/releases/tag/v0.1.0). Pick the one for your chip. Use "Open Anyway" only if you trust the download and macOS blocks it as an unidentified developer.
+
+### One-command Mac installation
+
+**macOS Apple Silicon (M-series) users can install from the official source without first installing Git, Homebrew, Node.js or Rust.**
 
 ```bash
 INSTALLER="$(mktemp "${TMPDIR:-/tmp}/launchanything-installer.XXXXXXXX")" && curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Serenbuild/launchanything/main/scripts/install-macos.sh -o "$INSTALLER" && bash "$INSTALLER" --install --yes
 ```
 
-安装器会检查 macOS 和芯片架构，在用户授权下安装缺少的 Node.js 22（校验官方 SHA-256）和 Rust，从本仓库锁定某次 Git 提交的源码编译 APP，并复制到 **`~/Applications/LaunchAnything.app`**，完成后自动打开。**这是本机编译安装，并非已经签名公证的 DMG。** 初次编译可能需要 10–30 分钟以上、数 GB 空间，具体取决于机器与网络。
+With user authorization, this script checks the Mac architecture and prerequisites, installs user-local Node.js 22 (official SHA-256 verified) and Rust if missing, builds an immutable GitHub commit of LaunchAnything and copies the APP into **`~/Applications/LaunchAnything.app`**, then launches it. **This is a local source build, NOT a signed or notarized DMG.** The first native build may require 10–30+ minutes and multiple GB of disk space.
 
-如果缺少 **Xcode Command Line Tools**，macOS 会显示需要用户亲自确认的系统安装对话框。**完成安装后，重新运行同一条命令即可继续**；不会重复安装已有工具，也不会要求关闭 Gatekeeper、执行 sudo 或修改系统代理。
+If **Xcode Command Line Tools** are missing, macOS displays Apple's standard installation dialog, which **the user must approve**. Wait for it to finish and **rerun the same command**. No sudo, Gatekeeper bypass or system-wide proxy changes are needed.
 
-运行远程脚本前，建议[先查看源码](scripts/install-macos.sh)。`--yes` 表示授权安装用户目录内的依赖。给 Codex / Claude Code 等 Agent 使用时，建议先运行 `bash "$INSTALLER" --check --json` 和 `--plan`，再执行 `--install --yes --no-launch`；遇到退出码 `20` 就等待用户完成系统对话框并重试。详见 **[Agent 完整安装操作手册](docs/AGENT_INSTALL.md)**。
+Review the [installer source](scripts/install-macos.sh) before executing remote code. `--yes` authorizes user-local dependency installation. For Codex, Claude Code and other Agents, inspect `bash "$INSTALLER" --check --json` and `--plan` first, then run `--install --yes --no-launch` with approval. Exit `20` indicates a necessary user interaction; retry afterward. See the bilingual [Agent installation runbook](docs/AGENT_INSTALL.md).
 
-> Intel Mac 可直接下载原生 x86_64 DMG；Windows 版本尚未发布，**不能**使用此 macOS 安装脚本。经 Apple 签名与公证的正式稳定版仍需等待。
+> Intel Macs can download the native x86_64 DMG. No Windows release exists yet, and Windows **must not** use this macOS script. A signed and notarized Stable Release is still to come.
 
-## 功能
+## Features
 
-- **应用启动台**：集中管理应用与其代理配置。支持 macOS `.app`。
-- **独立代理配置**：HTTP / SOCKS5、地址、端口、绕过主机（`NO_PROXY` 等）。
-- **三种代理启动模式**：环境变量、Chromium / Electron 启动参数、组合模式。
-- **原生启动**：Rust 后端校验参数，macOS 使用 Swift/AppKit LaunchServices。
-- **安全边界**：端口 TCP 不可达时拒绝启动，隔离父进程遗留的代理环境，避免已运行 APP 悄悄复用旧进程。
-- **本地优先**：配置以版本化 JSON 保存在本机；不要求登录账号，不收集遥测。
-- **双语与效率**：简体中文 / 英文即时切换，记住语言偏好；macOS 支持 `⌘ K` 搜索与 `⌘ N` 新增应用。
+- **Application launchpad:** a remembered proxy per app. Accepts macOS `.app` bundles.
+- **Reusable proxy profiles:** HTTP / SOCKS5, local or remote host and port, bypass hosts.
+- **Three launch modes:** environment variables, Chromium / Electron flags, or combined.
+- **Native process launching:** Rust validates requests; macOS uses Swift/AppKit LaunchServices.
+- **Safer defaults:** refuse to launch when a proxy TCP port is unreachable; isolate inherited proxy environment; guard against silently reusing an already-running target.
+- **Local-first:** versioned on-device JSON settings; no account and no telemetry.
+- **Bilingual and efficient:** persistent 简体中文 / English selection; Mac shortcuts `⌘ K` to search and `⌘ N` to add an app.
 
-## 日常使用
+## Everyday use
 
-1. 先运行 Shadowrocket、Clash、v2rayN、Xray 等代理客户端，确认它在本机监听 HTTP 或 SOCKS5 端口。
-2. 在 LaunchAnything 的「代理配置」中新增代理，填写**真实的协议、主机、端口**，测试 TCP 连接。
-3. 添加目标应用，为其绑定代理并选择启动模式。**请先完全退出目标 APP 及其后台进程**，再从启动台打开。
-4. 使用目标应用自身的连接日志、实际请求或出口 IP 验证代理效果。
+1. Start a local HTTP or SOCKS5 listener in Shadowrocket, Clash, v2rayN, Xray or another proxy client.
+2. In **Proxy profiles**, enter the actual protocol, host and port, then test local TCP connectivity.
+3. Add the target application, assign its proxy and choose a launch mode. **Fully quit the app and its background processes** before launching it with LaunchAnything.
+4. Verify real proxy behavior using the target application's network logs, requests or egress IP.
 
-| 启动模式 | 方式 | 更适合 |
+| Launch mode | Injected settings | Best for |
 |---|---|---|
-| 环境变量 | `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY` 等 | 遵循代理环境变量的程序和子进程 |
-| Chromium 参数 | `--proxy-server`、`--proxy-bypass-list` | 接受启动参数的 Chromium / Electron 程序 |
-| 组合模式 | 同时提供两种配置 | 多网络栈程序的兼容性测试，**不是强制全流量代理** |
+| Environment | `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, etc. | Programs and child processes that respect proxy environment variables |
+| Chromium flags | `--proxy-server`, `--proxy-bypass-list` | Chromium / Electron applications honoring startup flags |
+| Combined | Both | Testing compatibility with mixed networking stacks; **not transparent enforcement** |
 
-**SOCKS5 提示：** 部分客户端支持 `socks5h://`（代理侧 DNS），而 Chromium 接受 `socks5://`。个别 Electron 组件对 `socks5h://` 不兼容；可以为此类 APP 配置经过验证的本地 HTTP / mixed 代理监听。详见 [Antigravity 代理兼容性记录](docs/antigravity-proxy.md)。
+**SOCKS5 compatibility:** Some applications support `socks5h://` to request proxy-side DNS, whereas Chromium expects `socks5://`. Certain Electron components reject `socks5h://`; an independently verified local HTTP / mixed proxy listener may work better for those apps. See the [Antigravity proxy compatibility notes](docs/antigravity-proxy.md).
 
-**重要限制：** 端口 TCP 连通、进程成功启动，都**不能证明应用全部网络流量经过代理**。LaunchAnything 不是 VPN、网络过滤器或强制透明代理，也不会安装网络扩展或修改全局代理。
+**Limitations:** A reachable TCP port and a successfully started process do **not** prove that all application traffic uses the configured proxy. LaunchAnything is not a VPN, firewall, transparent proxy or traffic interception system, and it does not change global proxy settings or install a network extension.
 
-## 开发者：从源码运行
+## Developers: run from source
 
-以下内容仅面向贡献者或需要自定义开发的用户；普通用户不需要安装开发工具。
+This section is for contributors. **Apple Silicon developer testers can use the unsigned downloadable Pre-release; ordinary users should prefer a future signed/notarized Stable Release.**
 
 ### macOS Apple Silicon
 
-要求 macOS 12+、Node.js 22+、Rust stable、Xcode Command Line Tools。仅在尚未安装时执行：
+Requires macOS 12+, Node.js 22+, stable Rust and Xcode Command Line Tools. Install missing prerequisites only:
 
 ```bash
 xcode-select --install
@@ -76,9 +83,9 @@ npm run doctor
 npm run dev
 ```
 
-`npm run dev` 会弹出独立 **LaunchAnything 桌面窗口**。浏览器打开的 `http://127.0.0.1:1420` 只是 Vite 预览，**无法访问 Tauri 原生配置和启动 API**。
+Use the **separate native LaunchAnything window** opened by `npm run dev`. Chrome at `http://127.0.0.1:1420` only renders Vite; it cannot access Tauri native settings or launch IPC.
 
-本地构建未签名 `.app` / `.dmg`：
+Build an unsigned local `.app` / `.dmg`:
 
 ```bash
 npm run build
@@ -86,7 +93,7 @@ npm run build
 
 ### macOS Intel
 
-在 Intel Mac 上，安装同样的开发工具后：
+On an Intel Mac with the same developer tools:
 
 ```bash
 npm install
@@ -95,9 +102,9 @@ npm run build:macos-intel
 npm run verify:macos-intel
 ```
 
-更多说明：[Intel 构建指南](docs/INTEL_PREVIEW.md)。
+See the [Intel build guide](docs/INTEL_PREVIEW.md).
 
-### 测试与架构
+### Tests and architecture
 
 ```bash
 npm run doctor
@@ -111,15 +118,15 @@ npm run test:macos-launch
 npm run build
 ```
 
-技术栈：**Tauri 2.12 / Rust + Swift/AppKit（macOS） + React 19 / TypeScript / Tailwind / Radix（shadcn 风格）**。开发遵循 **SDD + TDD**：规格与验收标准 → 自动化测试 → 实现与重构 → CI → 真机验收。
+Stack: **Tauri 2.12 / Rust, Swift/AppKit on macOS, React 19 / TypeScript / Tailwind / Radix (shadcn conventions)**. Development follows **SDD + TDD**: specification and acceptance criteria, tests, implementation and refactoring, CI, then physical-device verification.
 
-相关文档：[架构与安全](docs/architecture.md) · [测试计划](docs/test-plan.md) · [工程约定](AGENTS.md) · [配色设计](docs/design/color-tokens.md) · [Release / 签名计划](docs/RELEASING.md)。
+Documentation: [Architecture and security](docs/architecture.md) · [Test strategy](docs/test-plan.md) · [Engineering contract](AGENTS.md) · [Theme tokens](docs/design/color-tokens.md) · [Release and signing plan](docs/RELEASING.md).
 
-## 发布与分支策略
+## Branch and release policy
 
-- `main`：Apple Silicon 与 Intel 原生构建及共同 UI。
-- **Release**：从 `main` 手动生成 Draft Release，先审核安装包、校验和、签名与公证状态。当前只发布未签名 Pre-release，尚无 Stable Release。
+- `main`: native Apple Silicon and Intel builds with a shared UI.
+- **Releases:** drafted manually from `main`; installers, checksums and signing status are reviewed first. Only unsigned pre-releases exist so far.
 
-**隐私与安全：** 不要把访问令牌、Cookie、邮箱、认证密钥或完整敏感日志上传到 Issues。macOS helper 需要非 App Sandbox 环境传入新进程启动变量。当前版本不支持凭据管理、云同步或强制代理劫持。
+**Privacy:** Never post access tokens, cookies, credentials or raw sensitive logs in Issues. The macOS launch helper must run outside App Sandbox to inject new-process settings. Cloud sync, credential storage and forced packet interception are not part of this version.
 
-[MIT License](LICENSE) · [提交问题或建议](https://github.com/Serenbuild/launchanything/issues)
+[MIT License](LICENSE) · [Open an issue](https://github.com/Serenbuild/launchanything/issues)

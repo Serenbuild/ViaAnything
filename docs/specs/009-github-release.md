@@ -8,7 +8,7 @@ Non-developers should download a Mac installer directly from GitHub Releases rat
 
 ## Scope and release constraints
 
-1. README.md and README.en.md give end users a **Download / 下载** entry at the top, platform/version matrix, true CI evidence and a separate section for developer source builds.
+1. README.md (English, default) and README.zh-CN.md give end users a **Download / 下载** entry at the top, platform/version matrix, true CI evidence and a separate section for developer source builds.
 2. Neither README claims that an actual Release exists before the GitHub release workflow has created one. The GitHub Releases page is a stable future entry point, not a claim of current availability.
 3. The Apple Silicon mainline supports a **manual, guarded, GitHub Actions draft-release builder**. Release version must match both package.json and tauri.conf.json. The workflow must be started from main, use a known main SHA, produce unsigned arm64 macOS .dmg and .app ZIP assets, verify bundled Swift helper and both arm64 Mach-O architectures, generate SHA256 checksums, upload a temporary artifact, then create a **draft + prerelease** on GitHub.
 4. The release workflow must never publish automatically or claim Apple Developer ID signature / notarization that is not configured. The draft's asset filenames and release notes explicitly mark unsigned builds as developer previews; a public stable release requires separate signing, Apple notarization and a real installation smoke test.

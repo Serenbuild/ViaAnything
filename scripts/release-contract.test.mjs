@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const zh = read("../README.md");
-const en = read("../README.en.md");
+const en = read("../README.md");
+const zh = read("../README.zh-CN.md");
 const workflow = read("../.github/workflows/release-draft.yml");
 const pkg = JSON.parse(read("../package.json"));
 const conf = JSON.parse(read("../src-tauri/tauri.conf.json"));
@@ -19,8 +19,8 @@ describe("bilingual public download documentation", () => {
   });
   it("links both languages and keeps version in sync", () => {
     assert.equal(pkg.version, conf.version);
-    assert.match(zh, /README\.en\.md/);
-    assert.match(en, /README\.md/);
+    assert.match(en, /README\.zh-CN\.md/);
+    assert.match(zh, /README\.md/);
   });
 });
 
