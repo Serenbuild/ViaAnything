@@ -1,0 +1,11 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { Toaster } from "sonner";
+import App from "./App";
+import { I18nProvider } from "./lib/i18n";
+import { ThemeProvider } from "./lib/theme";
+import "./styles.css";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode><ThemeProvider><I18nProvider><App /><Toaster richColors position="bottom-right" closeButton /></I18nProvider></ThemeProvider></React.StrictMode>,
+);
