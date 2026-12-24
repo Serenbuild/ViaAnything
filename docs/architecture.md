@@ -16,7 +16,7 @@ flowchart LR
 - **React:** edit and inspect saved state, keyboard navigation, error/empty/loading states; cannot run arbitrary system commands.
 - **Rust:** validates paths, hostnames, ports and profile associations; performs atomic local JSON persistence and TCP reachability; builds explicit env/argv structures.
 - **Swift helper:** small non-sandboxed AppKit executable compiled locally with `xcrun swiftc` and bundled as a resource; accepts only the validated launch plan on stdin; checks running bundle ID; calls `NSWorkspace.shared.openApplication(at:configuration:completionHandler:)` and replies with PID or explicit error.
-- **Proxy client:** external dependency owned by user; LaunchAnything never starts, stops or replaces it.
+- **Proxy client:** external dependency owned by user; ViaAnything never starts, stops or replaces it.
 
 ## Trust boundaries
 

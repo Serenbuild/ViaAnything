@@ -36,9 +36,9 @@ function fixture() {
   stub(bin,"npm",[
     'if [ "$1" = install ]; then exit 0; fi',
     'if [ "$1" = run ] && [ "$2" = build ]; then',
-    '  base="src-tauri/target/release/bundle/macos/LaunchAnything.app/Contents"',
+    '  base="src-tauri/target/release/bundle/macos/ViaAnything.app/Contents"',
     '  mkdir -p "$base/MacOS" "$base/Resources/bin"',
-    '  touch "$base/MacOS/launchanything" "$base/Resources/bin/launchanything-macos-helper"',
+    '  touch "$base/MacOS/viaanything" "$base/Resources/bin/viaanything-macos-helper"',
     '  exit 0',
     'fi',
     'exit 9',
@@ -62,22 +62,22 @@ describe("complete Agent bootstrap path without actual network/privilege changes
   it("installs and verifies APP, records immutable SHA, preserves settings and backs up on retry",()=>{
     const {root,home,env}=fixture();
     try {
-      const settingsDir=join(home,"Library","Application Support","LaunchAnything");
+      const settingsDir=join(home,"Library","Application Support","ViaAnything");
       mkdirSync(settingsDir,{recursive:true});
       writeFileSync(join(settingsDir,"settings.json"),'{"proxyPort":10808}');
       const run=()=>spawnSync("bash",[installer,"--install","--yes","--no-launch"],{env,encoding:"utf8",timeout:20000});
       const first=run();
       assert.equal(first.status,0,first.stderr);
       assert.match(first.stderr,/SUCCESS\[INSTALLED\]/);
-      const apps=join(home,"Applications"),contents=join(apps,"LaunchAnything.app","Contents");
-      assert.equal(existsSync(join(contents,"MacOS","launchanything")),true);
-      assert.equal(existsSync(join(contents,"Resources","bin","launchanything-macos-helper")),true);
+      const apps=join(home,"Applications"),contents=join(apps,"ViaAnything.app","Contents");
+      assert.equal(existsSync(join(contents,"MacOS","viaanything")),true);
+      assert.equal(existsSync(join(contents,"Resources","bin","viaanything-macos-helper")),true);
       const receipt=readFileSync(join(settingsDir,"installer","install-receipt.txt"),"utf8");
       assert.ok(receipt.includes("commit="+sha));
       const second=run();
       assert.equal(second.status,0,second.stderr);
       assert.match(second.stderr,/Previous app backup/);
-      assert.ok(readdirSync(apps).some(x=>x.startsWith("LaunchAnything.backup.")&&x.endsWith(".app")));
+      assert.ok(readdirSync(apps).some(x=>x.startsWith("ViaAnything.backup.")&&x.endsWith(".app")));
       assert.equal(readFileSync(join(settingsDir,"settings.json"),"utf8"),'{"proxyPort":10808}');
     } finally {rmSync(root,{recursive:true,force:true});}
   });

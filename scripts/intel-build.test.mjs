@@ -8,12 +8,12 @@ const script = readFileSync(new URL("verify-macos-architecture.sh", import.meta.
 
 describe("macOS Intel build contract", () => {
   it("provides an isolated Intel build command with architecture targeting", () => {
-    assert.match(pkg.scripts["build:macos-intel"], /LAUNCHANYTHING_MACOS_ARCH=x86_64/);
+    assert.match(pkg.scripts["build:macos-intel"], /VIAANYTHING_MACOS_ARCH=x86_64/);
     assert.match(pkg.scripts["build:macos-intel"], /x86_64-apple-darwin/);
     assert.ok(pkg.scripts["prebuild:macos-intel"]?.includes("doctor"));
   });
   it("compiles the Swift launcher for the requested architecture", () => {
-    assert.match(prepare, /LAUNCHANYTHING_MACOS_ARCH/);
+    assert.match(prepare, /VIAANYTHING_MACOS_ARCH/);
     assert.match(prepare, /x86_64-apple-macos/);
     assert.match(prepare, /-target/);
     assert.match(prepare, /lipo/);

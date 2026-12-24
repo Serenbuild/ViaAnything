@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$(uname -s)" != "Darwin" ]]; then
-  echo "LaunchAnything currently builds only on macOS."
+  echo "ViaAnything currently builds only on macOS."
   exit 1
 fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -9,7 +9,7 @@ if [[ ! -f "$ROOT/src-tauri/icons/icon.icns" || "$ROOT/src-tauri/icons/icon.svg"
   "$ROOT/node_modules/.bin/tauri" icon "$ROOT/src-tauri/icons/icon.svg" --output "$ROOT/src-tauri/icons"
 fi
 
-ARCH="${LAUNCHANYTHING_MACOS_ARCH:-$(uname -m)}"
+ARCH="${VIAANYTHING_MACOS_ARCH:-$(uname -m)}"
 case "$ARCH" in
   arm64) SWIFT_TARGET="arm64-apple-macos12.0" ;;
   x86_64) SWIFT_TARGET="x86_64-apple-macos12.0" ;;
@@ -18,8 +18,8 @@ case "$ARCH" in
     exit 2
     ;;
 esac
-HELPER="$ROOT/src-tauri/bin/launchanything-macos-helper"
-echo "Building LaunchAnything Swift launcher for $SWIFT_TARGET"
+HELPER="$ROOT/src-tauri/bin/viaanything-macos-helper"
+echo "Building ViaAnything Swift launcher for $SWIFT_TARGET"
 xcrun swiftc -O -target "$SWIFT_TARGET" -framework AppKit \
   "$ROOT/src-tauri/native/Launcher.swift" \
   -o "$HELPER"

@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 
 const keys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"];
 const empty = Object.fromEntries(keys.map(key => [key, ""]));
-const root = mkdtempSync(join(tmpdir(), "launchanything-native-test-"));
+const root = mkdtempSync(join(tmpdir(), "viaanything-native-test-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 if (process.platform === "darwin") {
@@ -24,7 +24,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 1) { app.terminate(nil) }
 app.run()
 `);
   for (const [source, output] of [[resolve("src-tauri/native/Launcher.swift"), "helper"], [join(root, "probe.swift"), "probe"]]) {
-    const compile = spawnSync("xcrun", ["swiftc", "-module-cache-path", join(tmpdir(), "launchanything-swift-test-cache"), "-framework", "AppKit", source, "-o", join(root, output)], { encoding: "utf8" });
+    const compile = spawnSync("xcrun", ["swiftc", "-module-cache-path", join(tmpdir(), "viaanything-swift-test-cache"), "-framework", "AppKit", source, "-o", join(root, output)], { encoding: "utf8" });
     assert.equal(compile.status, 0, compile.stderr);
   }
 }
@@ -38,7 +38,7 @@ for (const [mode, environment, arguments_] of [
     const bundle = join(root, `${mode} 测试.app`);
     mkdirSync(join(bundle, "Contents/MacOS"), { recursive: true });
     copyFileSync(join(root, "probe"), join(bundle, "Contents/MacOS/probe"));
-    writeFileSync(join(bundle, "Contents/Info.plist"), `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.launchanything.test.${mode}.${process.pid}</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`);
+    writeFileSync(join(bundle, "Contents/Info.plist"), `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.viaanything.test.${mode}.${process.pid}</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`);
     const report = join(root, `${mode}.json`);
     const result = spawnSync(join(root, "helper"), [], {
       input: JSON.stringify({ path: bundle, environment, arguments: [report, ...arguments_] }),

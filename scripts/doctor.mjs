@@ -54,7 +54,7 @@ if (isDirect) {
     rustc: probe("rustc", ["--version"]),
     swiftc: probe("xcrun", ["--find", "swiftc"]),
   };
-  console.log("\nLaunchAnything · macOS developer environment / 开发环境检查");
+  console.log("\nViaAnything · macOS developer environment / 开发环境检查");
   console.log(`  macOS: ${env.platform === "darwin" ? "✓" : "✗"}`);
   console.log(`  Node.js: ${process.version}`);
   console.log(`  cargo: ${env.cargo.version ?? env.cargo.state}`);

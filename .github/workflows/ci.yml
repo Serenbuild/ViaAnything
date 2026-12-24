@@ -54,7 +54,7 @@ jobs:
         run: npm run build
       - name: Verify bundled app and native helper
         run: |
-          test -d src-tauri/target/release/bundle/macos/LaunchAnything.app
-          test -f src-tauri/target/release/bundle/macos/LaunchAnything.app/Contents/Resources/bin/launchanything-macos-helper
+          test -d src-tauri/target/release/bundle/macos/ViaAnything.app
+          test -f src-tauri/target/release/bundle/macos/ViaAnything.app/Contents/Resources/bin/viaanything-macos-helper
           echo "Unsigned macOS app and native launcher are bundled correctly."
 

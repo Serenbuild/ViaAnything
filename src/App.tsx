@@ -10,7 +10,7 @@ import { isNativeBridgeUnavailableError } from "@/lib/nativeBridge";
 import type { AppEntry, AppState, ProxyProfile } from "@/lib/models";
 import { displayEndpoint } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
-import brandMark from "../src-tauri/icons/icon.svg";
+import brandMark from "../src-tauri/icons/icon.svg?raw";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { Button } from "@/components/ui/button";
@@ -92,7 +92,7 @@ export default function App() {
 
   return <div className="app-frame">
     <aside className="sidebar" data-tauri-drag-region="deep">
-      <div className="brand"><div className="brand-symbol"><img src={brandMark} alt=""/></div><span className="brand-text">Launch<span className="text-[var(--primary)]">Anything</span></span></div>
+      <div className="brand"><div className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: brandMark }}/><span className="brand-text">Via<span className="text-[var(--primary)]">Anything</span></span></div>
       <div className="sidebar-section-title">{t("nav.workspace")}</div>
       <nav aria-label={t("nav.workspace")} className="space-y-1">
         <NavItem icon={LayoutGrid} label={t("nav.apps")} active={view === "apps"} onClick={() => { setView("apps"); setQuery(""); }} count={state.apps.length}/>
@@ -102,7 +102,7 @@ export default function App() {
       <nav><NavItem icon={CircleHelp} label={t("nav.about")} active={view === "about"} onClick={() => { setView("about"); setQuery(""); }}/></nav>
       <div className="sidebar-bottom">
         <div className="sidebar-callout"><div className="flex items-center gap-2 font-semibold text-[var(--foreground)]"><ShieldCheck size={15} className="text-[var(--primary)]"/> {t("privacy.title")}</div><p className="mt-2 text-[11px] leading-[1.65] text-[var(--soft-foreground)]">{t("privacy.detail")}</p></div>
-        <div className="sidebar-footer"><span className="flex size-7 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]"><Command size={13}/></span><span>LaunchAnything <span className="text-[var(--faint-foreground)]">v0.1</span></span></div>
+        <div className="sidebar-footer"><span className="flex size-7 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]"><Command size={13}/></span><span>ViaAnything <span className="text-[var(--faint-foreground)]">v0.1</span></span></div>
       </div>
     </aside>
 
@@ -152,7 +152,7 @@ export default function App() {
         {view === "about" && <>
           <div className="page-intro"><div><div className="eyebrow"><ShieldCheck size={13}/> {t("about.eyebrow")}</div><h1>{t("about.title")}<span className="period">.</span></h1><p>{t("about.tagline")}</p></div></div>
           <div className="about-grid"><Info icon={Check} title={t("about.serviceTitle")} description={t("about.serviceDetail")}/><Info icon={LockKeyhole} title={t("about.localTitle")} description={t("about.localDetail")}/><Info icon={Settings2} title={t("about.bestTitle")} description={t("about.bestDetail")}/><Info icon={Activity} title={t("about.guardTitle")} description={t("about.guardDetail")}/></div>
-          <div className="mt-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6"><h3 className="text-[14px] font-semibold">{t("about.compatTitle")}</h3><p className="mt-2 max-w-[700px] text-[12px] leading-[1.8] text-[var(--muted-foreground)]">{t("about.compatDetail")}</p><a className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--primary)] hover:underline" href="https://github.com/Serenbuild/launchanything" target="_blank" rel="noreferrer">{t("about.github")} <ExternalLink size={12}/></a></div>
+          <div className="mt-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6"><h3 className="text-[14px] font-semibold">{t("about.compatTitle")}</h3><p className="mt-2 max-w-[700px] text-[12px] leading-[1.8] text-[var(--muted-foreground)]">{t("about.compatDetail")}</p><a className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--primary)] hover:underline" href="https://github.com/Serenbuild/ViaAnything" target="_blank" rel="noreferrer">{t("about.github")} <ExternalLink size={12}/></a></div>
         </>}
       </div>
     </main>

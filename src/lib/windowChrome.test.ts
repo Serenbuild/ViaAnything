@@ -13,7 +13,7 @@ describe("immersive macOS title bar", () => {
     const window = conf.app.windows[0];
     expect(window.titleBarStyle).toBe("Overlay");
     expect(window.hiddenTitle).toBe(true);
-    expect(window.title).toBe("LaunchAnything");
+    expect(window.title).toBe("ViaAnything");
   });
   it("grants the window permissions that dragging and theme sync need", () => {
     expect(capability.permissions).toContain("core:window:allow-start-dragging");

@@ -65,12 +65,12 @@ jobs:
         run: |
           set -euo pipefail
           BASE="src-tauri/target/x86_64-apple-darwin/release/bundle"
-          APP="$BASE/macos/LaunchAnything.app"
+          APP="$BASE/macos/ViaAnything.app"
           DMG="$(find "$BASE/dmg" -maxdepth 1 -name '*.dmg' -type f -print -quit)"
           test -d "$APP"
           test -n "$DMG"
           VERSION="$(node -p "require('./package.json').version")"
-          PREFIX="LaunchAnything_v${VERSION}_macos_x86_64_UNSIGNED"
+          PREFIX="ViaAnything_v${VERSION}_macos_x86_64_UNSIGNED"
           mkdir -p release-assets
           cp "$DMG" "release-assets/${PREFIX}.dmg"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "release-assets/${PREFIX}_app.zip"
@@ -80,7 +80,7 @@ jobs:
             shasum -a 256 -c SHA256SUMS.txt
           )
           {
-            echo "LaunchAnything ${VERSION} | macOS Intel x86_64 | UNSIGNED, NOT NOTARIZED"
+            echo "ViaAnything ${VERSION} | macOS Intel x86_64 | UNSIGNED, NOT NOTARIZED"
             echo "Source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
             echo "Build: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo "Intel actual end-user machine acceptance: PENDING"
@@ -91,7 +91,7 @@ jobs:
       - name: Upload Intel DMG and verification files
         uses: actions/upload-artifact@v4
         with:
-          name: LaunchAnything-v0.1.0-macos-x86_64-UNSIGNED
+          name: ViaAnything-v0.1.0-macos-x86_64-UNSIGNED
           path: release-assets/
           retention-days: 30
           if-no-files-found: error
@@ -102,7 +102,7 @@ jobs:
           {
             echo "## Intel macOS x86_64 unsigned developer preview"
             echo ""
-            echo "Download \`LaunchAnything-v0.1.0-macos-x86_64-UNSIGNED\` in **Artifacts**."
+            echo "Download \`ViaAnything-v0.1.0-macos-x86_64-UNSIGNED\` in **Artifacts**."
             echo "Extract the GitHub ZIP and verify \`shasum -a 256 -c SHA256SUMS.txt\` before installing."
             echo "This DMG is **unsigned, not notarized, and not yet smoke-tested on a real Intel Mac**."
             echo "See docs/INTEL_PREVIEW.md; do not globally disable macOS security."
