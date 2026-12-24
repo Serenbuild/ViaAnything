@@ -5,7 +5,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   exit 1
 fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [[ ! -f "$ROOT/src-tauri/icons/icon.icns" ]]; then
+if [[ ! -f "$ROOT/src-tauri/icons/icon.icns" || "$ROOT/src-tauri/icons/icon.svg" -nt "$ROOT/src-tauri/icons/icon.icns" ]]; then
   "$ROOT/node_modules/.bin/tauri" icon "$ROOT/src-tauri/icons/icon.svg" --output "$ROOT/src-tauri/icons"
 fi
 
