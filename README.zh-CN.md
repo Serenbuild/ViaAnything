@@ -15,6 +15,12 @@
 
 LaunchAnything 是一款**轻量、隐私优先的跨平台桌面代理启动器**：为不同 APP 设置自己的 HTTP / SOCKS5 本地代理，按需启动应用，**不修改系统全局代理**。界面采用 React、TypeScript、Tailwind 与 shadcn/ui 设计规范，使用简洁的玫瑰粉色系，支持中文 / English 即时切换。
 
+<p align="center">
+  <img src="docs/images/home-zh-CN.png" width="900" alt="LaunchAnything 应用启动页，展示三个示例应用及其代理配置">
+  <br>
+  <sub>首页截图 · 示意数据</sub>
+</p>
+
 > **发行状态：** v0.1.0 提供 macOS Apple Silicon 和 Intel 两种原生架构的 DMG。**两套都未经 Apple 签名与公证，属于开发者 Pre-release，非正式稳定版。**
 
 ## 下载与安装

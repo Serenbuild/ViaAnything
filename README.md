@@ -15,6 +15,12 @@
 
 LaunchAnything is a **lightweight, privacy-first, cross-platform desktop proxy launcher**. Assign reusable local HTTP / SOCKS5 profiles to individual apps and start them with the chosen proxy settings **without changing the system-wide proxy**. Its React, TypeScript, Tailwind and shadcn-style UI has a minimal rose theme and instant Simplified Chinese / English switching.
 
+<p align="center">
+  <img src="docs/images/home-en.png" width="900" alt="LaunchAnything application list with three sample apps and their proxy profiles">
+  <br>
+  <sub>Home screen with sample data</sub>
+</p>
+
 > **Release status:** v0.1.0 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.**
 
 ## Download and install
