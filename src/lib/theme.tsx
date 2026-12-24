@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { syncWindowTheme } from "./windowChrome";
 
 const STORE_KEY = "launchanything.theme";
 export const THEMES = ["rose", "parasol", "monochrome"] as const;
@@ -18,6 +19,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme === "monochrome" ? "dark" : "light";
+    void syncWindowTheme(theme);
     try { localStorage.setItem(STORE_KEY, theme); } catch { /* private mode */ }
   }, [theme]);
   const value = useMemo(() => ({ theme, setTheme }), [theme]);

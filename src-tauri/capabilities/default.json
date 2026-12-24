@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Only window actions and user-initiated native file selection. Persistence and launch stay in validated Rust commands.",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-set-theme", "dialog:allow-open"]
 }
