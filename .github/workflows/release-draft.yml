@@ -5,10 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Tag to prepare (must match package.json and Tauri config, e.g. v0.1.0)"
+        description: "Tag to prepare (must match package.json and Tauri config, e.g. v1.2.3)"
         required: true
         type: string
-        default: v0.1.0
 
 permissions:
   contents: read
@@ -51,6 +50,7 @@ jobs:
           TAURI_VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
           test "$RELEASE_TAG" = "v$PACKAGE_VERSION"
           test "$PACKAGE_VERSION" = "$TAURI_VERSION"
+          test -f "docs/releases/${RELEASE_TAG}.md"
           # A private repo checkout may deliberately have no persisted Git credentials.
           # Check tag existence via authenticated GitHub API; fail closed on API errors.
           TAG_HTTP_STATUS="$(curl --fail-with-body --silent --show-error --output /dev/null \
@@ -117,4 +117,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --draft --prerelease \
             --title "ViaAnything $RELEASE_TAG - macOS arm64 UNSIGNED PREVIEW" \
-            --notes-file docs/releases/v0.1.0.md
+            --notes-file "docs/releases/${RELEASE_TAG}.md"

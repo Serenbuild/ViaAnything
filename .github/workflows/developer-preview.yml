@@ -42,6 +42,7 @@ jobs:
           PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           TAURI_VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
           test "$PACKAGE_VERSION" = "$TAURI_VERSION"
+          echo "VERSION=$PACKAGE_VERSION" >> "$GITHUB_ENV"
 
       - name: Install build dependencies
         run: npm install --no-audit --no-fund
@@ -104,7 +105,7 @@ jobs:
       - name: Upload unsigned developer preview
         uses: actions/upload-artifact@v4
         with:
-          name: ViaAnything-v0.1.0-macos-arm64-UNSIGNED
+          name: ViaAnything-v${{ env.VERSION }}-macos-arm64-UNSIGNED
           path: release-assets/
           retention-days: 30
           if-no-files-found: error
@@ -116,7 +117,7 @@ jobs:
           {
             echo "## macOS Apple Silicon unsigned developer preview"
             echo ""
-            echo "Download the **ViaAnything-v0.1.0-macos-arm64-UNSIGNED** artifact from this run's **Artifacts** section."
+            echo "Download the **ViaAnything-v${VERSION}-macos-arm64-UNSIGNED** artifact from this run's **Artifacts** section."
             echo "Extract the downloaded Actions ZIP; verify \`shasum -a 256 -c SHA256SUMS.txt\`."
             echo "The DMG and app ZIP are **unsigned and not notarized**; do not present them as a stable Release."
             echo "To test after a trusted download, attempt to open the app once and use System Settings → Privacy & Security → Open Anyway if macOS blocks an unidentified developer."

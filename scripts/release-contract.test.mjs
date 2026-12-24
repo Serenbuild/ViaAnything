@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const en = read("../README.md");
@@ -78,3 +78,23 @@ describe("unsigned developer-preview workflow safety", () => {
   });
 });
 
+
+const intelWorkflow = read("../.github/workflows/macos-intel-preview.yml");
+
+describe("release version is never hardcoded", () => {
+  it("takes release notes from the tag being released", () => {
+    assert.match(workflow, /--notes-file "docs\/releases\/\$\{RELEASE_TAG\}\.md"/);
+    assert.match(workflow, /test -f "docs\/releases\/\$\{RELEASE_TAG\}\.md"/);
+    for (const flow of [workflow, previewWorkflow, intelWorkflow]) {
+      assert.doesNotMatch(flow, /v\d+\.\d+\.\d+-macos|releases\/v\d+\.\d+\.\d+\.md|default: v\d/);
+    }
+  });
+  it("ships bilingual notes for the current package version", () => {
+    const path = `../docs/releases/v${pkg.version}.md`;
+    assert.ok(existsSync(new URL(path, import.meta.url)), `missing ${path}`);
+    const notes = read(path);
+    for (const expected of [`ViaAnything v${pkg.version}`, /未签名/, /unsigned/i, /arm64/, /x86_64/, /LaunchAnything/]) {
+      assert.ok(typeof expected === "string" ? notes.includes(expected) : expected.test(notes), String(expected));
+    }
+  });
+});
