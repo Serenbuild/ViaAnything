@@ -1,7 +1,7 @@
-# LaunchAnything
+# ViaAnything
 
-[![macOS CI](https://github.com/Serenbuild/launchanything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/launchanything/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Serenbuild/launchanything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/launchanything/releases)
+[![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
 ![macOS 12+](https://img.shields.io/badge/macOS-12%2B-30383c?style=flat&logo=apple&logoColor=white)
 ![Apple Silicon | Intel](https://img.shields.io/badge/arch-Apple_Silicon_%7C_Intel-456a76?style=flat)
@@ -11,30 +11,30 @@
 
 **一个启动台，按你指定的代理启动桌面应用。**
 
-[English](README.md) · **简体中文** · [下载与版本](https://github.com/Serenbuild/launchanything/releases) · [反馈问题](https://github.com/Serenbuild/launchanything/issues) · [MIT License](LICENSE)
+[English](README.md) · **简体中文** · [下载与版本](https://github.com/Serenbuild/ViaAnything/releases) · [反馈问题](https://github.com/Serenbuild/ViaAnything/issues) · [MIT License](LICENSE)
 
-LaunchAnything 是一款**轻量、隐私优先的跨平台桌面代理启动器**：为不同 APP 设置自己的 HTTP / SOCKS5 本地代理，按需启动应用，**不修改系统全局代理**。界面采用 React、TypeScript、Tailwind 与 shadcn/ui 设计规范，使用简洁的玫瑰粉色系，支持中文 / English 即时切换。
+ViaAnything 是一款**轻量、隐私优先的跨平台桌面代理启动器**：为不同 APP 设置自己的 HTTP / SOCKS5 本地代理，按需启动应用，**不修改系统全局代理**。界面采用 React、TypeScript、Tailwind 与 shadcn/ui 设计规范，使用简洁的玫瑰粉色系，支持中文 / English 即时切换。
 
 <p align="center">
-  <img src="docs/images/home-zh-CN.png" width="900" alt="LaunchAnything 应用启动页，展示三个示例应用及其代理配置">
+  <img src="docs/images/home-zh-CN.png" width="900" alt="ViaAnything 应用启动页，展示三个示例应用及其代理配置">
   <br>
   <sub>首页截图 · 示意数据</sub>
 </p>
 
-> **发行状态：** v0.1.0 提供 macOS Apple Silicon 和 Intel 两种原生架构的 DMG。**两套都未经 Apple 签名与公证，属于开发者 Pre-release，非正式稳定版。** 当前源码版本为 0.1.2（macOS 沉浸式标题栏、新应用图标），尚未发布下载包。
+> **发行状态：** v0.1.0 提供 macOS Apple Silicon 和 Intel 两种原生架构的 DMG。**两套都未经 Apple 签名与公证，属于开发者 Pre-release，非正式稳定版。** 当前源码版本为 0.1.3，尚未发布下载包。ViaAnything 原名 LaunchAnything，v0.1.0 的下载文件仍沿用旧名。
 
 ## 下载与安装
-> **Mac 下载入口（未签名 Pre-release）：** [Apple Silicon arm64 DMG](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64 DMG](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [下载与 SHA-256 校验](https://github.com/Serenbuild/launchanything/releases/tag/v0.1.0)。按芯片选择，均无需本地编译；首次启动仅在确认下载可信且属于未识别开发者拦截时，对该应用执行“仍要打开”。
+> **Mac 下载入口（未签名 Pre-release）：** [Apple Silicon arm64 DMG](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64 DMG](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [下载与 SHA-256 校验](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.0)。按芯片选择，均无需本地编译；首次启动仅在确认下载可信且属于未识别开发者拦截时，对该应用执行“仍要打开”。
 
 ### Mac 快捷安装：复制一条命令
 
 **macOS Apple Silicon（M 系列）现在可以不预装 Git、Homebrew、Node.js 或 Rust，直接通过官方脚本从源码安装。**
 
 ```bash
-INSTALLER="$(mktemp "${TMPDIR:-/tmp}/launchanything-installer.XXXXXXXX")" && curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Serenbuild/launchanything/main/scripts/install-macos.sh -o "$INSTALLER" && bash "$INSTALLER" --install --yes
+INSTALLER="$(mktemp "${TMPDIR:-/tmp}/viaanything-installer.XXXXXXXX")" && curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Serenbuild/ViaAnything/main/scripts/install-macos.sh -o "$INSTALLER" && bash "$INSTALLER" --install --yes
 ```
 
-安装器会检查 macOS 和芯片架构，在用户授权下安装缺少的 Node.js 22（校验官方 SHA-256）和 Rust，从本仓库锁定某次 Git 提交的源码编译 APP，并复制到 **`~/Applications/LaunchAnything.app`**，完成后自动打开。**这是本机编译安装，并非已经签名公证的 DMG。** 初次编译可能需要 10–30 分钟以上、数 GB 空间，具体取决于机器与网络。
+安装器会检查 macOS 和芯片架构，在用户授权下安装缺少的 Node.js 22（校验官方 SHA-256）和 Rust，从本仓库锁定某次 Git 提交的源码编译 APP，并复制到 **`~/Applications/ViaAnything.app`**，完成后自动打开。**这是本机编译安装，并非已经签名公证的 DMG。** 初次编译可能需要 10–30 分钟以上、数 GB 空间，具体取决于机器与网络。
 
 如果缺少 **Xcode Command Line Tools**，macOS 会显示需要用户亲自确认的系统安装对话框。**完成安装后，重新运行同一条命令即可继续**；不会重复安装已有工具，也不会要求关闭 Gatekeeper、执行 sudo 或修改系统代理。
 
@@ -55,7 +55,7 @@ INSTALLER="$(mktemp "${TMPDIR:-/tmp}/launchanything-installer.XXXXXXXX")" && cur
 ## 日常使用
 
 1. 先运行 Shadowrocket、Clash、v2rayN、Xray 等代理客户端，确认它在本机监听 HTTP 或 SOCKS5 端口。
-2. 在 LaunchAnything 的「代理配置」中新增代理，填写**真实的协议、主机、端口**，测试 TCP 连接。
+2. 在 ViaAnything 的「代理配置」中新增代理，填写**真实的协议、主机、端口**，测试 TCP 连接。
 3. 添加目标应用，为其绑定代理并选择启动模式。**请先完全退出目标 APP 及其后台进程**，再从启动台打开。
 4. 使用目标应用自身的连接日志、实际请求或出口 IP 验证代理效果。
 
@@ -67,7 +67,7 @@ INSTALLER="$(mktemp "${TMPDIR:-/tmp}/launchanything-installer.XXXXXXXX")" && cur
 
 **SOCKS5 提示：** 部分客户端支持 `socks5h://`（代理侧 DNS），而 Chromium 接受 `socks5://`。个别 Electron 组件对 `socks5h://` 不兼容；可以为此类 APP 配置经过验证的本地 HTTP / mixed 代理监听。详见 [Antigravity 代理兼容性记录](docs/antigravity-proxy.md)。
 
-**重要限制：** 端口 TCP 连通、进程成功启动，都**不能证明应用全部网络流量经过代理**。LaunchAnything 不是 VPN、网络过滤器或强制透明代理，也不会安装网络扩展或修改全局代理。
+**重要限制：** 端口 TCP 连通、进程成功启动，都**不能证明应用全部网络流量经过代理**。ViaAnything 不是 VPN、网络过滤器或强制透明代理，也不会安装网络扩展或修改全局代理。
 
 ## 开发者：从源码运行
 
@@ -82,14 +82,14 @@ xcode-select --install
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
 
-git clone https://github.com/Serenbuild/launchanything.git
-cd launchanything
+git clone https://github.com/Serenbuild/ViaAnything.git
+cd viaanything
 npm install
 npm run doctor
 npm run dev
 ```
 
-`npm run dev` 会弹出独立 **LaunchAnything 桌面窗口**。浏览器打开的 `http://127.0.0.1:1420` 只是 Vite 预览，**无法访问 Tauri 原生配置和启动 API**。
+`npm run dev` 会弹出独立 **ViaAnything 桌面窗口**。浏览器打开的 `http://127.0.0.1:1420` 只是 Vite 预览，**无法访问 Tauri 原生配置和启动 API**。
 
 本地构建未签名 `.app` / `.dmg`：
 
@@ -135,4 +135,4 @@ npm run build
 
 **隐私与安全：** 不要把访问令牌、Cookie、邮箱、认证密钥或完整敏感日志上传到 Issues。macOS helper 需要非 App Sandbox 环境传入新进程启动变量。当前版本不支持凭据管理、云同步或强制代理劫持。
 
-[MIT License](LICENSE) · [提交问题或建议](https://github.com/Serenbuild/launchanything/issues)
+[MIT License](LICENSE) · [提交问题或建议](https://github.com/Serenbuild/ViaAnything/issues)

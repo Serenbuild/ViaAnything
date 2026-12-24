@@ -27,10 +27,10 @@ struct HelperRequest<'a> {
 #[cfg(target_os = "macos")]
 fn resolve_helper(app: &AppHandle) -> Result<PathBuf, String> {
     let packaged = app.path().resource_dir().map_err(|e| e.to_string())?
-        .join("bin/launchanything-macos-helper");
+        .join("bin/viaanything-macos-helper");
     if packaged.is_file() { return Ok(packaged); }
     let development = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("bin/launchanything-macos-helper");
+        .join("bin/viaanything-macos-helper");
     if development.is_file() { return Ok(development); }
     Err("Native launcher missing. Rebuild the app using npm run build.".into())
 }

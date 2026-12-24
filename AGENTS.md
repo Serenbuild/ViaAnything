@@ -1,6 +1,6 @@
-# Engineering contract — LaunchAnything (SDD + TDD)
+# Engineering contract — ViaAnything (SDD + TDD)
 
-LaunchAnything is a multi-platform per-application **proxy startup launcher**, not a VPN or universal network interception product. The verified baseline is macOS Apple Silicon; Windows x64 and macOS Intel are separate feature branches.
+ViaAnything is a multi-platform per-application **proxy startup launcher**, not a VPN or universal network interception product. The verified baseline is macOS Apple Silicon; Windows x64 and macOS Intel are separate feature branches.
 
 1. **Specification first:** Record every behavior-changing requirement in `docs/specs/`, including platform-specific edge cases, risk, measurable acceptance and rollback. Use `docs/adr/` for consequential choices.
 2. **TDD:** Write a deterministic regression/failing test where feasible → implement the minimum safe change → refactor. Never label an unexecuted test as passing.

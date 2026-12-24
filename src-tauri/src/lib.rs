@@ -12,6 +12,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
+            store::migrate_legacy_settings(&dir).map_err(std::io::Error::other)?;
             let store = store::AppStore::new(dir).map_err(std::io::Error::other)?;
             app.manage(store);
             Ok(())
@@ -26,5 +27,5 @@ pub fn run() {
             commands::launch_app,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running LaunchAnything");
+        .expect("error while running ViaAnything");
 }

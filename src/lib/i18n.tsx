@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { resolveLocale, translate, type Locale, type MessageKey } from "./translations";
 
-const STORAGE_KEY = "launchanything.locale";
+const STORAGE_KEY = "viaanything.locale";
 
 export function initialLocale(language: string, stored: string | null): Locale {
   return stored === "zh-CN" || stored === "en" ? stored : resolveLocale(language);

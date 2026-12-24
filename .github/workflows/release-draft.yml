@@ -84,8 +84,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP="src-tauri/target/release/bundle/macos/LaunchAnything.app"
-          HELPER="$APP/Contents/Resources/bin/launchanything-macos-helper"
+          APP="src-tauri/target/release/bundle/macos/ViaAnything.app"
+          HELPER="$APP/Contents/Resources/bin/viaanything-macos-helper"
           test -d "$APP"
           test -f "$HELPER"
           APP_BIN="$(find "$APP/Contents/MacOS" -maxdepth 1 -type f -print -quit)"
@@ -95,8 +95,8 @@ jobs:
           DMG="$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -type f -print -quit)"
           test -n "$DMG"
           mkdir -p release-assets
-          cp "$DMG" "release-assets/LaunchAnything_${RELEASE_TAG}_macos_arm64_UNSIGNED.dmg"
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "release-assets/LaunchAnything_${RELEASE_TAG}_macos_arm64_UNSIGNED_app.zip"
+          cp "$DMG" "release-assets/ViaAnything_${RELEASE_TAG}_macos_arm64_UNSIGNED.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "release-assets/ViaAnything_${RELEASE_TAG}_macos_arm64_UNSIGNED_app.zip"
           (cd release-assets && shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
           ls -lh release-assets
 
@@ -116,5 +116,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --draft --prerelease \
-            --title "LaunchAnything $RELEASE_TAG - macOS arm64 UNSIGNED PREVIEW" \
+            --title "ViaAnything $RELEASE_TAG - macOS arm64 UNSIGNED PREVIEW" \
             --notes-file docs/releases/v0.1.0.md

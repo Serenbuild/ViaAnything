@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# LaunchAnything macOS source installer. Stable: arm64; Intel requires preview opt-in.
+# ViaAnything macOS source installer. Stable: arm64; Intel requires preview opt-in.
 # No sudo, no Gatekeeper bypass, no system-wide proxy modification.
 set -Eeuo pipefail
-REPOSITORY=Serenbuild/launchanything
-APP="$HOME/Applications/LaunchAnything.app"
-STATE="$HOME/Library/Application Support/LaunchAnything/installer"
-CACHE="$HOME/Library/Caches/LaunchAnything/installer"
+REPOSITORY=Serenbuild/ViaAnything
+APP="$HOME/Applications/ViaAnything.app"
+STATE="$HOME/Library/Application Support/ViaAnything/installer"
+CACHE="$HOME/Library/Caches/ViaAnything/installer"
 NODE_HOME="$STATE/node22"
 MODE=help; JSON=0; YES=0; NO_LAUNCH=0; INTEL=0; REF=main; REF_SET=0
 TEMP=""; STAGE=""
-log() { printf '[LaunchAnything] %s\n' "$*" >&2; }
+log() { printf '[ViaAnything] %s\n' "$*" >&2; }
 error() { local c="$1" k="$2"; shift 2; log "ERROR[$k]: $*"; exit "$c"; }
 cleanup() {
   [[ -z "$TEMP" || ! -d "$TEMP" ]] || rm -rf -- "$TEMP"
@@ -18,7 +18,7 @@ cleanup() {
 trap cleanup EXIT
 help_text() {
   cat <<'HELP'
-LaunchAnything macOS installer / macOS 安装助手
+ViaAnything macOS installer / macOS 安装助手
   --check --json      Read-only, agent-readable readiness status
   --plan              Read-only action plan
   --install --yes     Install missing user-local Node 22 and Rust, build and install
@@ -29,7 +29,7 @@ LaunchAnything macOS installer / macOS 安装助手
 Agent flow: --check --json; --plan; --install --yes --no-launch
 Exit 20: user must finish Apple's native Xcode CLT dialog or quit running APP; retry.
 Exit 21: unsupported OS/CPU; 22: consent; 23: download; 24: build; 25: install.
-Location: ~/Applications/LaunchAnything.app
+Location: ~/Applications/ViaAnything.app
 HELP
 }
 while (( $# )); do
@@ -116,7 +116,7 @@ for tool in curl tar shasum ditto; do
   command -v "$tool" >/dev/null 2>&1 || error 23 MISSING_SYSTEM_TOOL "Missing $tool"
 done
 mkdir -p "$STATE" "$CACHE" "$HOME/Applications"
-TEMP="$(mktemp -d "${TMPDIR:-/tmp}/launchanything.XXXXXXXX")"
+TEMP="$(mktemp -d "${TMPDIR:-/tmp}/viaanything.XXXXXXXX")"
 LOGFILE="$STATE/installer-last.log"
 fetch() {
   local url="$1" output="$2"
@@ -176,10 +176,10 @@ mkdir -p "$build_dir"
 ditto "$source_dir" "$build_dir" || error 25 STAGING_FAILED "Cannot copy source for build"
 if [[ "$ARCH" == arm64 ]]; then
   build_script=build
-  bundle="$build_dir/src-tauri/target/release/bundle/macos/LaunchAnything.app"
+  bundle="$build_dir/src-tauri/target/release/bundle/macos/ViaAnything.app"
 else
   build_script=build:macos-intel
-  bundle="$build_dir/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/LaunchAnything.app"
+  bundle="$build_dir/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/ViaAnything.app"
   node -e 'if(!require(process.argv[1]).scripts["build:macos-intel"]) process.exit(1)' "$build_dir/package.json" ||
     error 21 INTEL_PREVIEW_UNAVAILABLE "Ref does not provide Intel build script"
 fi
@@ -187,7 +187,7 @@ log "Starting first local build (may take 10–30+ minutes); log: $LOGFILE"
 (cd "$build_dir" && npm install --no-audit --no-fund && npm run "$build_script") 2>&1 | tee "$LOGFILE" ||
   error 24 BUILD_FAILED "Tauri failed; inspect log and rerun"
 [[ -d "$bundle/Contents" ]] || error 24 MISSING_APP_BUNDLE "No application bundle"
-helper="$bundle/Contents/Resources/bin/launchanything-macos-helper"
+helper="$bundle/Contents/Resources/bin/viaanything-macos-helper"
 [[ -f "$helper" ]] || error 24 MISSING_NATIVE_HELPER "Bundled Swift helper missing"
 app_bin="$(find "$bundle/Contents/MacOS" -maxdepth 1 -type f -print -quit)"
 [[ -n "$app_bin" ]] || error 24 MISSING_APP_EXECUTABLE "Missing native executable"
@@ -196,20 +196,20 @@ for binary in "$app_bin" "$helper"; do
     error 24 WRONG_ARCH "Invalid native architecture: $binary"
 done
 if command -v pgrep >/dev/null 2>&1; then
-  if pgrep -x LaunchAnything >/dev/null 2>&1 || pgrep -x launchanything >/dev/null 2>&1; then
+  if pgrep -x ViaAnything >/dev/null 2>&1 || pgrep -x viaanything >/dev/null 2>&1; then
     error 20 APP_IS_RUNNING "Quit the running application; rerun to replace it"
   fi
 fi
 [[ ! -L "$APP" ]] || error 25 UNSAFE_APP_DESTINATION "Cannot overwrite symlink at APP destination"
-STAGE="$(mktemp -d "$HOME/Applications/.launchanything-new.XXXXXX")"
-ditto "$bundle" "$STAGE/LaunchAnything.app" ||
+STAGE="$(mktemp -d "$HOME/Applications/.viaanything-new.XXXXXX")"
+ditto "$bundle" "$STAGE/ViaAnything.app" ||
   error 25 STAGING_FAILED "Cannot stage app"
 backup=""
 if [[ -e "$APP" ]]; then
-  backup="$HOME/Applications/LaunchAnything.backup.$(date +%Y%m%d%H%M%S)-$$.app"
+  backup="$HOME/Applications/ViaAnything.backup.$(date +%Y%m%d%H%M%S)-$$.app"
   mv "$APP" "$backup" || error 25 BACKUP_FAILED "Cannot save prior app"
 fi
-if ! mv "$STAGE/LaunchAnything.app" "$APP"; then
+if ! mv "$STAGE/ViaAnything.app" "$APP"; then
   if [[ -n "$backup" && ! -e "$APP" ]]; then mv "$backup" "$APP" || :; fi
   error 25 INSTALL_FAILED "Failed app installation; old version restored where possible"
 fi
@@ -217,6 +217,9 @@ printf 'commit=%s\nref=%s\narch=%s\napp=%s\n' "$commit" "$REF" "$ARCH" "$APP" > 
 log "SUCCESS[INSTALLED]: $APP"
 log "Source SHA: $commit"
 if [[ -n "$backup" ]]; then log "Previous app backup: $backup"; fi
+if [[ -d "$HOME/Applications/LaunchAnything.app" ]]; then
+  log "Note: the app was renamed. You can delete the old $HOME/Applications/LaunchAnything.app."
+fi
 if [[ "$NO_LAUNCH" != 1 ]]; then
   open "$APP" || error 25 OPEN_FAILED "Installed but could not open app automatically"
 fi

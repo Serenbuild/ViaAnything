@@ -4,7 +4,7 @@
 
 ## 中文
 
-LaunchAnything 面向普通用户的分发方式应是 GitHub **Releases 下载页**，而不是要求安装 Node.js、Rust、Git 等开发工具。
+ViaAnything 面向普通用户的分发方式应是 GitHub **Releases 下载页**，而不是要求安装 Node.js、Rust、Git 等开发工具。
 
 **当前状态：** `main` 包含 macOS Apple Silicon 与 Intel 构建。目前只发布未签名 Pre-release，尚无签名/公证的正式稳定版。
 
@@ -19,7 +19,7 @@ macOS Apple Silicon 用户可选择[官方源码安装脚本](../scripts/install
 1. 先将 README、发布规格和 `.github/workflows/release-draft.yml` 合并到 `main`，等待仓库的常规 CI 通过。
 2. GitHub → **Actions** → **Prepare macOS release draft** → **Run workflow**。
 3. 选择 `main`、保留版本标签 `v0.1.0`，执行。工作流检查标签、package/Tauri 版本、运行架构，再编译应用。
-4. 自动生成 `LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，上传临时 Artifact，并创建一个 **Draft + prerelease**（仅维护者可审核的草稿）。
+4. 自动生成 `ViaAnything_v0.1.0_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，上传临时 Artifact，并创建一个 **Draft + prerelease**（仅维护者可审核的草稿）。
 5. 打开 **Releases** 草稿，核对文件名称、SHA256、发布说明和安全状态。未经签名、公证及安装验收，**不得直接将草稿发布为公开 Stable Release**。
 
 执行期间的 GitHub Actions Artifact 是临时构建产物，不代替稳定下载链接。草稿 Release 不会对普通用户显示为可下载版本。

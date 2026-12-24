@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { syncWindowTheme } from "./windowChrome";
 
-const STORE_KEY = "launchanything.theme";
+const STORE_KEY = "viaanything.theme";
 export const THEMES = ["rose", "parasol", "monochrome"] as const;
 export type Theme = (typeof THEMES)[number];
 

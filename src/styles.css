@@ -77,10 +77,13 @@ button:disabled { cursor: not-allowed; }
 .app-frame { display: flex; height: 100vh; min-height: 540px; overflow: hidden; }
 .sidebar { width: 232px; flex-shrink: 0; display: flex; flex-direction: column; padding: 52px 15px 17px; background: var(--card); border-right: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; margin: 0 10px 34px; }
-/* The shared app icon: its 824/1024 tile is scaled to fill the box, and it stays rose in every theme. */
-.brand-symbol { width: 40px; height: 40px; flex: none; border-radius: 9px; box-shadow: 0 4px 10px rgba(194,18,64,.18); }
-.brand-symbol img { display: block; width: calc(40px * 1024 / 824); max-width: none; height: auto; margin: calc(40px * -100 / 824); }
-.brand-text { font-size: 16px; font-weight: 750; letter-spacing: -.065em; }
+/* The app icon's own SVG, recoloured per theme. Its 824/1024 tile is scaled to fill the box. */
+.brand-symbol { --brand-from:#F0789E; --brand-to:#C21240; --brand-dot:#fff; width: 40px; height: 40px; flex: none; border-radius: 9px; box-shadow: 0 4px 10px var(--brand-shadow); }
+.brand-symbol svg { display: block; width: calc(40px * 1024 / 824); height: calc(40px * 1024 / 824); max-width: none; margin: calc(40px * -100 / 824); }
+.brand-symbol stop:first-child { stop-color: var(--brand-from); }
+.brand-symbol stop:last-child { stop-color: var(--brand-to); }
+.brand-symbol g { fill: var(--brand-dot); }
+.brand-text { font-size: 18px; font-weight: 750; letter-spacing: -.065em; }
 .sidebar-section-title { padding: 0 15px; margin: 0 0 12px; color: var(--faint-foreground); font-size: 10px; font-weight: 750; letter-spacing: .1em; }
 .nav-item { width: 100%; display: flex; align-items: center; gap: 13px; min-height: 41px; padding: 0 13px; border-radius: 10px; color: var(--muted-foreground); font-size: 12px; font-weight: 590; transition: .15s; }
 .nav-item:hover { background: var(--surface-hover); color: var(--muted-foreground); }
@@ -240,6 +243,8 @@ h1 { margin-top: 10px; font-size: 36px; line-height: 1.15; font-weight: 720; let
   background:linear-gradient(145deg,#7DB9D2,#5698B8);
   color:#263039;
 }
+:root[data-theme="parasol"] .brand-symbol { --brand-from:#7DB9D2; --brand-to:#5698B8; --brand-dot:#263039; }
+:root[data-theme="monochrome"] .brand-symbol { --brand-from:#d4d4d8; --brand-to:#fafafa; --brand-dot:#18181b; }
 :root[data-theme="parasol"] .sidebar-callout { background:linear-gradient(135deg,#E5F3FA,#F2F7EF); }
 :root[data-theme="parasol"] .help-strip { background:linear-gradient(120deg,#E5F3FA,#F2F7EF); }
 :root[data-theme="parasol"] .summary-card { box-shadow:0 6px 16px rgba(70,91,105,.045); }

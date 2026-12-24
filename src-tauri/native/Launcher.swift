@@ -43,7 +43,7 @@ guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else
 
 // A running instance can absorb a new launch and silently ignore proxy settings.
 if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-    emit(Response(pid: nil, error: "This app is already running. Quit it completely, then launch it again with LaunchAnything."), exitCode: 3)
+    emit(Response(pid: nil, error: "This app is already running. Quit it completely, then launch it again with ViaAnything."), exitCode: 3)
 }
 
 let configuration = NSWorkspace.OpenConfiguration()

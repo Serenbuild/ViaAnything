@@ -12,7 +12,7 @@ const conf = JSON.parse(read("../src-tauri/tauri.conf.json"));
 describe("bilingual public download documentation", () => {
   it("links official Releases, and does not claim unsigned previews are stable", () => {
     for (const doc of [zh, en]) {
-      assert.match(doc, /github.com\/Serenbuild\/launchanything\/releases/);
+      assert.match(doc, /github.com\/Serenbuild\/ViaAnything\/releases/);
       assert.match(doc, /unsigned|未签名/i);
       assert.match(doc, /Intel/);
     }
@@ -35,7 +35,7 @@ describe("release workflow safety contract", () => {
   it("checks arm64 main and helper, packages dmg/zip and produces sha256", () => {
     assert.match(workflow, /arm64/);
     assert.match(workflow, /lipo/);
-    assert.match(workflow, /launchanything-macos-helper/);
+    assert.match(workflow, /viaanything-macos-helper/);
     assert.match(workflow, /\.dmg/);
     assert.match(workflow, /\.zip/);
     assert.match(workflow, /shasum -a 256/);
@@ -62,7 +62,7 @@ describe("unsigned developer-preview workflow safety", () => {
   it("builds unsigned arm64 DMG and ZIP, verifies the helper and uploads checksum files", () => {
     assert.match(previewWorkflow, /uname -m/);
     assert.match(previewWorkflow, /lipo/);
-    assert.match(previewWorkflow, /launchanything-macos-helper/);
+    assert.match(previewWorkflow, /viaanything-macos-helper/);
     assert.match(previewWorkflow, /\.dmg/);
     assert.match(previewWorkflow, /\.zip/);
     assert.match(previewWorkflow, /shasum -a 256/);

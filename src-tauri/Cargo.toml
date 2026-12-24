@@ -1,13 +1,13 @@
 [package]
-name = "launchanything"
-version = "0.1.2"
+name = "viaanything"
+version = "0.1.3"
 description = "A focused per-app proxy launcher for macOS"
 authors = ["Seren"]
 edition = "2021"
 rust-version = "1.77.2"
 
 [lib]
-name = "launchanything_lib"
+name = "viaanything_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

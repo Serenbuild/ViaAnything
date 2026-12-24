@@ -59,7 +59,7 @@ release signing/notarization. Keep PR draft.
   HTTP(S)_PROXY uses an HTTP listener; ALL_PROXY can use a separate SOCKS listener.
   It probes an HTTP 204 endpoint and starts the bundle executable directly.
   Its automatic bundle detection targets Antigravity, so adapt paths for IDE.
-  This supports reusing LaunchAnything's existing HTTP profile, rather than
+  This supports reusing ViaAnything's existing HTTP profile, rather than
   replacing generic socks5h behavior.
 - [OpsinTech/AntigravityProxyLauncher](https://github.com/OpsinTech/AntigravityProxyLauncher):
   uses a patched app copy, signing changes and DYLD socket/DNS interception;

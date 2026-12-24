@@ -10,8 +10,8 @@ if [[ "$ARCH" != "x86_64" ]]; then
   exit 2
 fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP="$ROOT/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/LaunchAnything.app"
-HELPER="$APP/Contents/Resources/bin/launchanything-macos-helper"
+APP="$ROOT/src-tauri/target/x86_64-apple-darwin/release/bundle/macos/ViaAnything.app"
+HELPER="$APP/Contents/Resources/bin/viaanything-macos-helper"
 if [[ ! -d "$APP" ]]; then
   echo "Intel app bundle not found at $APP. Run npm run build:macos-intel first." >&2
   exit 3

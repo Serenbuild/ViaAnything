@@ -1,7 +1,7 @@
-# LaunchAnything
+# ViaAnything
 
-[![macOS CI](https://github.com/Serenbuild/launchanything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/launchanything/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Serenbuild/launchanything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/launchanything/releases)
+[![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
 ![macOS 12+](https://img.shields.io/badge/macOS-12%2B-30383c?style=flat&logo=apple&logoColor=white)
 ![Apple Silicon | Intel](https://img.shields.io/badge/arch-Apple_Silicon_%7C_Intel-456a76?style=flat)
@@ -11,30 +11,30 @@
 
 **One launchpad. Launch desktop apps with the proxy you choose.**
 
-**English** · [简体中文](README.zh-CN.md) · [Downloads & versions](https://github.com/Serenbuild/launchanything/releases) · [Report an issue](https://github.com/Serenbuild/launchanything/issues) · [MIT License](LICENSE)
+**English** · [简体中文](README.zh-CN.md) · [Downloads & versions](https://github.com/Serenbuild/ViaAnything/releases) · [Report an issue](https://github.com/Serenbuild/ViaAnything/issues) · [MIT License](LICENSE)
 
-LaunchAnything is a **lightweight, privacy-first, cross-platform desktop proxy launcher**. Assign reusable local HTTP / SOCKS5 profiles to individual apps and start them with the chosen proxy settings **without changing the system-wide proxy**. Its React, TypeScript, Tailwind and shadcn-style UI has a minimal rose theme and instant Simplified Chinese / English switching.
+ViaAnything is a **lightweight, privacy-first, cross-platform desktop proxy launcher**. Assign reusable local HTTP / SOCKS5 profiles to individual apps and start them with the chosen proxy settings **without changing the system-wide proxy**. Its React, TypeScript, Tailwind and shadcn-style UI has a minimal rose theme and instant Simplified Chinese / English switching.
 
 <p align="center">
-  <img src="docs/images/home-en.png" width="900" alt="LaunchAnything application list with three sample apps and their proxy profiles">
+  <img src="docs/images/home-en.png" width="900" alt="ViaAnything application list with three sample apps and their proxy profiles">
   <br>
   <sub>Home screen with sample data</sub>
 </p>
 
-> **Release status:** v0.1.0 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.** The current source is 0.1.2 (immersive macOS title bar, new app icon); it has no published download yet.
+> **Release status:** v0.1.0 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.** The current source is 0.1.3; it has no published download yet. ViaAnything was formerly called LaunchAnything, and the v0.1.0 downloads still carry that name.
 
 ## Download and install
-> **Prebuilt macOS developer DMGs:** [Apple Silicon arm64](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [Downloads and SHA-256 checksums](https://github.com/Serenbuild/launchanything/releases/tag/v0.1.0). Pick the one for your chip. Use "Open Anyway" only if you trust the download and macOS blocks it as an unidentified developer.
+> **Prebuilt macOS developer DMGs:** [Apple Silicon arm64](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [Downloads and SHA-256 checksums](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.0). Pick the one for your chip. Use "Open Anyway" only if you trust the download and macOS blocks it as an unidentified developer.
 
 ### One-command Mac installation
 
 **macOS Apple Silicon (M-series) users can install from the official source without first installing Git, Homebrew, Node.js or Rust.**
 
 ```bash
-INSTALLER="$(mktemp "${TMPDIR:-/tmp}/launchanything-installer.XXXXXXXX")" && curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Serenbuild/launchanything/main/scripts/install-macos.sh -o "$INSTALLER" && bash "$INSTALLER" --install --yes
+INSTALLER="$(mktemp "${TMPDIR:-/tmp}/viaanything-installer.XXXXXXXX")" && curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Serenbuild/ViaAnything/main/scripts/install-macos.sh -o "$INSTALLER" && bash "$INSTALLER" --install --yes
 ```
 
-With user authorization, this script checks the Mac architecture and prerequisites, installs user-local Node.js 22 (official SHA-256 verified) and Rust if missing, builds an immutable GitHub commit of LaunchAnything and copies the APP into **`~/Applications/LaunchAnything.app`**, then launches it. **This is a local source build, NOT a signed or notarized DMG.** The first native build may require 10–30+ minutes and multiple GB of disk space.
+With user authorization, this script checks the Mac architecture and prerequisites, installs user-local Node.js 22 (official SHA-256 verified) and Rust if missing, builds an immutable GitHub commit of ViaAnything and copies the APP into **`~/Applications/ViaAnything.app`**, then launches it. **This is a local source build, NOT a signed or notarized DMG.** The first native build may require 10–30+ minutes and multiple GB of disk space.
 
 If **Xcode Command Line Tools** are missing, macOS displays Apple's standard installation dialog, which **the user must approve**. Wait for it to finish and **rerun the same command**. No sudo, Gatekeeper bypass or system-wide proxy changes are needed.
 
@@ -56,7 +56,7 @@ Review the [installer source](scripts/install-macos.sh) before executing remote 
 
 1. Start a local HTTP or SOCKS5 listener in Shadowrocket, Clash, v2rayN, Xray or another proxy client.
 2. In **Proxy profiles**, enter the actual protocol, host and port, then test local TCP connectivity.
-3. Add the target application, assign its proxy and choose a launch mode. **Fully quit the app and its background processes** before launching it with LaunchAnything.
+3. Add the target application, assign its proxy and choose a launch mode. **Fully quit the app and its background processes** before launching it with ViaAnything.
 4. Verify real proxy behavior using the target application's network logs, requests or egress IP.
 
 | Launch mode | Injected settings | Best for |
@@ -67,7 +67,7 @@ Review the [installer source](scripts/install-macos.sh) before executing remote 
 
 **SOCKS5 compatibility:** Some applications support `socks5h://` to request proxy-side DNS, whereas Chromium expects `socks5://`. Certain Electron components reject `socks5h://`; an independently verified local HTTP / mixed proxy listener may work better for those apps. See the [Antigravity proxy compatibility notes](docs/antigravity-proxy.md).
 
-**Limitations:** A reachable TCP port and a successfully started process do **not** prove that all application traffic uses the configured proxy. LaunchAnything is not a VPN, firewall, transparent proxy or traffic interception system, and it does not change global proxy settings or install a network extension.
+**Limitations:** A reachable TCP port and a successfully started process do **not** prove that all application traffic uses the configured proxy. ViaAnything is not a VPN, firewall, transparent proxy or traffic interception system, and it does not change global proxy settings or install a network extension.
 
 ## Developers: run from source
 
@@ -82,14 +82,14 @@ xcode-select --install
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
 
-git clone https://github.com/Serenbuild/launchanything.git
-cd launchanything
+git clone https://github.com/Serenbuild/ViaAnything.git
+cd viaanything
 npm install
 npm run doctor
 npm run dev
 ```
 
-Use the **separate native LaunchAnything window** opened by `npm run dev`. Chrome at `http://127.0.0.1:1420` only renders Vite; it cannot access Tauri native settings or launch IPC.
+Use the **separate native ViaAnything window** opened by `npm run dev`. Chrome at `http://127.0.0.1:1420` only renders Vite; it cannot access Tauri native settings or launch IPC.
 
 Build an unsigned local `.app` / `.dmg`:
 
@@ -135,4 +135,4 @@ Documentation: [Architecture and security](docs/architecture.md) · [Test strate
 
 **Privacy:** Never post access tokens, cookies, credentials or raw sensitive logs in Issues. The macOS launch helper must run outside App Sandbox to inject new-process settings. Cloud sync, credential storage and forced packet interception are not part of this version.
 
-[MIT License](LICENSE) · [Open an issue](https://github.com/Serenbuild/launchanything/issues)
+[MIT License](LICENSE) · [Open an issue](https://github.com/Serenbuild/ViaAnything/issues)
