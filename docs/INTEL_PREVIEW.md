@@ -1,4 +1,4 @@
-# ViaAnything v0.1.0 — Intel Mac unsigned preview / Intel Mac 未签名测试版
+# ViaAnything — Intel Mac unsigned preview / Intel Mac 未签名测试版
 
 **Intel x86_64 only · macOS 12+ · developer preview · not notarized · not yet accepted on a real Intel Mac.**
 **仅适用于 Intel 芯片 Mac；未经 Apple 签名/公证，尚未完成 Intel 真机验收。**
@@ -6,9 +6,9 @@
 ## 下载与安装
 
 1. 打开 [Intel GitHub Actions 预览构建](https://github.com/Serenbuild/ViaAnything/actions/workflows/macos-intel-preview.yml)。
-2. 进入成功的 Intel 构建，下载底部 **Artifacts → ViaAnything-v0.1.0-macos-x86_64-UNSIGNED**（可能需要登录 GitHub；30 天保留期）。
+2. 进入成功的 Intel 构建，下载底部 **Artifacts → ViaAnything-v<版本号>-macos-x86_64-UNSIGNED**（可能需要登录 GitHub；30 天保留期）。
 3. 解压 Actions Artifact ZIP。在目录内执行 `shasum -a 256 -c SHA256SUMS.txt`，确认 DMG 和 ZIP 校验均为 `OK`。查看 `BUILD_INFO.txt` 的源码提交信息。SHA-256 证明文件与校验清单一致，但不代表证书认证。
-4. 打开 `ViaAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg`，将 App 拖到 Applications；**不要**在 Apple Silicon Mac 上安装这个仅 Intel 版本。
+4. 打开 `ViaAnything_v<版本号>_macos_x86_64_UNSIGNED.dmg`，将 App 拖到 Applications；**不要**在 Apple Silicon Mac 上安装这个仅 Intel 版本。
 5. 若 macOS 因“无法验证开发者/未公证”拒绝打开，先尝试启动一次，再通过 **系统设置 → 隐私与安全性 → 仍要打开（Open Anyway）** 针对该应用放行。不要关闭 Gatekeeper/SIP，不要全局开放“任何来源”，不要清除整个 App 的隔离属性。若 macOS 报告软件损坏或含恶意软件，应立即停止安装并反馈。
 
 请阅读 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。

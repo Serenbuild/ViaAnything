@@ -38,6 +38,7 @@ jobs:
           test "$(uname -s)" = Darwin
           test "$(uname -m)" = x86_64
           test "$(node -p "require('./package.json').version")" = "$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund
       - name: Intel build contracts and release checks
@@ -91,7 +92,7 @@ jobs:
       - name: Upload Intel DMG and verification files
         uses: actions/upload-artifact@v4
         with:
-          name: ViaAnything-v0.1.0-macos-x86_64-UNSIGNED
+          name: ViaAnything-v${{ env.VERSION }}-macos-x86_64-UNSIGNED
           path: release-assets/
           retention-days: 30
           if-no-files-found: error
@@ -102,7 +103,7 @@ jobs:
           {
             echo "## Intel macOS x86_64 unsigned developer preview"
             echo ""
-            echo "Download \`ViaAnything-v0.1.0-macos-x86_64-UNSIGNED\` in **Artifacts**."
+            echo "Download \`ViaAnything-v${VERSION}-macos-x86_64-UNSIGNED\` in **Artifacts**."
             echo "Extract the GitHub ZIP and verify \`shasum -a 256 -c SHA256SUMS.txt\` before installing."
             echo "This DMG is **unsigned, not notarized, and not yet smoke-tested on a real Intel Mac**."
             echo "See docs/INTEL_PREVIEW.md; do not globally disable macOS security."

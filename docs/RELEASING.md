@@ -18,8 +18,8 @@ macOS Apple Silicon 用户可选择[官方源码安装脚本](../scripts/install
 
 1. 先将 README、发布规格和 `.github/workflows/release-draft.yml` 合并到 `main`，等待仓库的常规 CI 通过。
 2. GitHub → **Actions** → **Prepare macOS release draft** → **Run workflow**。
-3. 选择 `main`、保留版本标签 `v0.1.0`，执行。工作流检查标签、package/Tauri 版本、运行架构，再编译应用。
-4. 自动生成 `ViaAnything_v0.1.0_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，上传临时 Artifact，并创建一个 **Draft + prerelease**（仅维护者可审核的草稿）。
+3. 选择 `main`、填写版本标签 `v<版本号>`（须与 package/Tauri 版本一致，并已有 `docs/releases/v<版本号>.md`），执行。工作流检查标签、package/Tauri 版本、运行架构，再编译应用。
+4. 自动生成 `ViaAnything_v<版本号>_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，上传临时 Artifact，并创建一个 **Draft + prerelease**（仅维护者可审核的草稿）。
 5. 打开 **Releases** 草稿，核对文件名称、SHA256、发布说明和安全状态。未经签名、公证及安装验收，**不得直接将草稿发布为公开 Stable Release**。
 
 执行期间的 GitHub Actions Artifact 是临时构建产物，不代替稳定下载链接。草稿 Release 不会对普通用户显示为可下载版本。
@@ -54,7 +54,7 @@ This is not an equivalent substitute for a signed and notarized DMG. Native comp
 ### Prepare the Apple Silicon draft
 
 1. Merge README/release workflow/specification to `main`; wait for CI.
-2. GitHub → **Actions** → **Prepare macOS release draft** → **Run workflow** on `main`, version `v0.1.0`.
+2. GitHub → **Actions** → **Prepare macOS release draft** → **Run workflow** on `main`, version `v<version>` (must match package/Tauri versions and have `docs/releases/v<version>.md`).
 3. The workflow verifies versions and architecture, builds unsigned arm64 DMG and ZIP, checks bundled helper, generates SHA256SUMS, uploads the artifacts and creates a **draft prerelease**.
 4. Review the draft and checksums. **Do not publish** as a public stable release while the artifacts are unsigned, unnotarized or untested on a fresh Mac.
 

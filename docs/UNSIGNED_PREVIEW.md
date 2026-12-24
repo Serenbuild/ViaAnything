@@ -1,14 +1,14 @@
 # ViaAnything — unsigned macOS developer preview / 未签名开发预览
 
-**Scope / 适用范围:** macOS 12+ **Apple Silicon (M1/M2/M3/M4/M5, arm64)**, v0.1.0 preview.
+**Scope / 适用范围:** macOS 12+ **Apple Silicon (M1/M2/M3/M4/M5, arm64)**, developer preview.
 **This build is unsigned and not notarized by Apple. It is not a stable release.**
 **本构建未经 Apple Developer ID 签名和公证，不是面向普通用户的正式稳定版。**
 
 ## 下载（无需安装 Rust、Node.js 或 Xcode）
 
 1. 打开 [Developer preview workflow](https://github.com/Serenbuild/ViaAnything/actions/workflows/developer-preview.yml)。
-2. 选择成功完成的 macOS arm64 workflow run，在运行详情下方 **Artifacts** 下载 `ViaAnything-v0.1.0-macos-arm64-UNSIGNED`。GitHub 下载 Actions artifacts 时可能需要登录账号。产物只保留 **30 天**，过期后重新运行 workflow。
-3. 解压下载的 Actions artifact ZIP，你会得到 `ViaAnything_v0.1.0_macos_arm64_UNSIGNED.dmg`、`ViaAnything_v0.1.0_macos_arm64_UNSIGNED_app.zip`、`SHA256SUMS.txt`、`BUILD_INFO.txt`。这两种安装包是**二选一**，正常安装建议使用 DMG。
+2. 选择成功完成的 macOS arm64 workflow run，在运行详情下方 **Artifacts** 下载 `ViaAnything-v<version>-macos-arm64-UNSIGNED`。GitHub 下载 Actions artifacts 时可能需要登录账号。产物只保留 **30 天**，过期后重新运行 workflow。
+3. 解压下载的 Actions artifact ZIP，你会得到 `ViaAnything_v<version>_macos_arm64_UNSIGNED.dmg`、`ViaAnything_v<version>_macos_arm64_UNSIGNED_app.zip`、`SHA256SUMS.txt`、`BUILD_INFO.txt`。这两种安装包是**二选一**，正常安装建议使用 DMG。
 4. 在四个文件所在目录打开终端，核对：
 
    ```bash
@@ -41,7 +41,7 @@
 
 ## English — Developer installation notes
 
-1. Visit [macOS unsigned preview Actions](https://github.com/Serenbuild/ViaAnything/actions/workflows/developer-preview.yml), open a successful run, and download the `ViaAnything-v0.1.0-macos-arm64-UNSIGNED` artifact (GitHub login may be required; 30-day retention).
+1. Visit [macOS unsigned preview Actions](https://github.com/Serenbuild/ViaAnything/actions/workflows/developer-preview.yml), open a successful run, and download the `ViaAnything-v<version>-macos-arm64-UNSIGNED` artifact (GitHub login may be required; 30-day retention).
 2. Extract the artifact ZIP. Verify `shasum -a 256 -c SHA256SUMS.txt`, inspect `BUILD_INFO.txt` and open the DMG, then drag the app into Applications.
 3. Attempt to open the app normally. If macOS blocks it **only because the developer is unidentified / the app is not notarized**, go to **System Settings → Privacy & Security → Open Anyway**, then confirm. This makes a one-app exception without disabling security globally. Stop if macOS instead reports malicious or damaged software.
 4. Test local proxy settings, persistence, app launch, and real traffic against a controlled target. Never infer that all traffic is proxied merely from a successful launch.
