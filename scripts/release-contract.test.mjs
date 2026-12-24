@@ -98,3 +98,13 @@ describe("release version is never hardcoded", () => {
     }
   });
 });
+
+describe("unsigned bundles are still sealed", () => {
+  it("ad-hoc signs the whole app and verifies the seal in every packaging lane", () => {
+    assert.equal(conf.bundle.macOS.signingIdentity, "-");
+    assert.equal(conf.bundle.macOS.hardenedRuntime, false);
+    for (const flow of [workflow, previewWorkflow, intelWorkflow]) {
+      assert.match(flow, /codesign --verify --deep --strict "\$APP"/);
+    }
+  });
+});

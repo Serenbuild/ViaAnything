@@ -87,6 +87,7 @@ jobs:
           APP="src-tauri/target/release/bundle/macos/ViaAnything.app"
           HELPER="$APP/Contents/Resources/bin/viaanything-macos-helper"
           test -d "$APP"
+          codesign --verify --deep --strict "$APP"
           test -f "$HELPER"
           APP_BIN="$(find "$APP/Contents/MacOS" -maxdepth 1 -type f -print -quit)"
           test -n "$APP_BIN"
