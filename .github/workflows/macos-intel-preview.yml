@@ -69,6 +69,7 @@ jobs:
           APP="$BASE/macos/ViaAnything.app"
           DMG="$(find "$BASE/dmg" -maxdepth 1 -name '*.dmg' -type f -print -quit)"
           test -d "$APP"
+          codesign --verify --deep --strict "$APP"
           test -n "$DMG"
           VERSION="$(node -p "require('./package.json').version")"
           PREFIX="ViaAnything_v${VERSION}_macos_x86_64_UNSIGNED"
