@@ -90,7 +90,7 @@ export default function App() {
   const showProxyEditor = (initial: ProxyProfile | null = null) => setProxyEditor({ open: true, initial });
 
   return <div className="app-frame">
-    <aside className="sidebar">
+    <aside className="sidebar" data-tauri-drag-region="deep">
       <div className="brand"><div className="brand-symbol"><Waypoints size={21} strokeWidth={2.35}/></div><span className="brand-text">launch<span className="text-[var(--primary)]">anything</span></span></div>
       <div className="sidebar-section-title">{t("nav.workspace")}</div>
       <nav aria-label={t("nav.workspace")} className="space-y-1">
@@ -106,7 +106,7 @@ export default function App() {
     </aside>
 
     <main className="main-panel">
-      <header className="topbar"><div className="flex items-center gap-2 text-[12px] font-medium text-[var(--soft-foreground)]">{t("nav.breadcrumb")} <ChevronRight size={13}/> <span className="text-[var(--foreground)]">{view === "apps" ? t("nav.apps") : view === "proxies" ? t("nav.proxies") : t("nav.about")}</span></div><div className="topbar-actions">
+      <header className="topbar" data-tauri-drag-region="deep"><div className="flex items-center gap-2 text-[12px] font-medium text-[var(--soft-foreground)]">{t("nav.breadcrumb")} <ChevronRight size={13}/> <span className="text-[var(--foreground)]">{view === "apps" ? t("nav.apps") : view === "proxies" ? t("nav.proxies") : t("nav.about")}</span></div><div className="topbar-actions">
         <ThemeSwitch/>
         <LanguageSwitch locale={locale} onChange={setLocale} label={t("nav.language")} chineseLabel={t("nav.chinese")} englishLabel={t("nav.english")}/>
         <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted-foreground)]"><span className="size-1.5 rounded-full bg-[var(--success)]"/> {t("nav.local")}</div>
