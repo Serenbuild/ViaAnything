@@ -21,10 +21,10 @@ ViaAnything 是一款**轻量、隐私优先的跨平台桌面代理启动器**�
   <sub>首页截图 · 示意数据</sub>
 </p>
 
-> **发行状态：** v0.1.0 提供 macOS Apple Silicon 和 Intel 两种原生架构的 DMG。**两套都未经 Apple 签名与公证，属于开发者 Pre-release，非正式稳定版。** 当前源码版本为 0.1.3，尚未发布下载包。ViaAnything 原名 LaunchAnything，v0.1.0 的下载文件仍沿用旧名。
+> **发行状态：** v0.1.3 提供 macOS Apple Silicon 和 Intel 两种原生架构的 DMG。**两套都未经 Apple 签名与公证，属于开发者 Pre-release，非正式稳定版。** Intel 版本尚未在 Intel 真机上测试。ViaAnything 原名 LaunchAnything。
 
 ## 下载与安装
-> **Mac 下载入口（未签名 Pre-release）：** [Apple Silicon arm64 DMG](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64 DMG](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [下载与 SHA-256 校验](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.0)。按芯片选择，均无需本地编译；首次启动仅在确认下载可信且属于未识别开发者拦截时，对该应用执行“仍要打开”。
+> **Mac 下载入口（未签名 Pre-release）：** [Apple Silicon arm64 DMG](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.3/ViaAnything_v0.1.3_macos_arm64_UNSIGNED.dmg) · [Intel x86_64 DMG](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.3/ViaAnything_v0.1.3_macos_x86_64_UNSIGNED.dmg) · [下载与 SHA-256 校验](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.3)。按芯片选择，均无需本地编译；首次启动仅在确认下载可信且属于未识别开发者拦截时，对该应用执行“仍要打开”。
 
 ### Mac 快捷安装：复制一条命令
 
