@@ -1,6 +1,6 @@
 [package]
 name = "launchanything"
-version = "0.1.1"
+version = "0.1.2"
 description = "A focused per-app proxy launcher for macOS"
 authors = ["Seren"]
 edition = "2021"

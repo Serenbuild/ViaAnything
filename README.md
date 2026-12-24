@@ -21,7 +21,7 @@ LaunchAnything is a **lightweight, privacy-first, cross-platform desktop proxy l
   <sub>Home screen with sample data</sub>
 </p>
 
-> **Release status:** v0.1.0 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.** The current source is 0.1.1 (immersive macOS title bar); it has no published download yet.
+> **Release status:** v0.1.0 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.** The current source is 0.1.2 (immersive macOS title bar, new app icon); it has no published download yet.
 
 ## Download and install
 > **Prebuilt macOS developer DMGs:** [Apple Silicon arm64](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_arm64_UNSIGNED.dmg) · [Intel x86_64](https://github.com/Serenbuild/launchanything/releases/download/v0.1.0/LaunchAnything_v0.1.0_macos_x86_64_UNSIGNED.dmg) · [Downloads and SHA-256 checksums](https://github.com/Serenbuild/launchanything/releases/tag/v0.1.0). Pick the one for your chip. Use "Open Anyway" only if you trust the download and macOS blocks it as an unidentified developer.

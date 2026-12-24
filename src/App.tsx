@@ -10,6 +10,7 @@ import { isNativeBridgeUnavailableError } from "@/lib/nativeBridge";
 import type { AppEntry, AppState, ProxyProfile } from "@/lib/models";
 import { displayEndpoint } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
+import brandMark from "../src-tauri/icons/icon.svg";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { Button } from "@/components/ui/button";
@@ -91,7 +92,7 @@ export default function App() {
 
   return <div className="app-frame">
     <aside className="sidebar" data-tauri-drag-region="deep">
-      <div className="brand"><div className="brand-symbol"><Waypoints size={21} strokeWidth={2.35}/></div><span className="brand-text">launch<span className="text-[var(--primary)]">anything</span></span></div>
+      <div className="brand"><div className="brand-symbol"><img src={brandMark} alt=""/></div><span className="brand-text">Launch<span className="text-[var(--primary)]">Anything</span></span></div>
       <div className="sidebar-section-title">{t("nav.workspace")}</div>
       <nav aria-label={t("nav.workspace")} className="space-y-1">
         <NavItem icon={LayoutGrid} label={t("nav.apps")} active={view === "apps"} onClick={() => { setView("apps"); setQuery(""); }} count={state.apps.length}/>
