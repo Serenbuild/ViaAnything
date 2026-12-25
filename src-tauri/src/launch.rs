@@ -1,8 +1,8 @@
-use std::{io::Write, path::{Path, PathBuf}, process::{Command, Stdio}};
+use std::{io::{Read, Write}, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::{error::{AppError, ErrorCode}, model::{AppEntry, ProxyProfile, validate_app}, proxy::build_launch_plan};
+use crate::{deadline::within, error::{AppError, ErrorCode}, model::{AppEntry, ProxyProfile, validate_app}, proxy::build_launch_plan};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,7 +25,36 @@ fn read_reply(success: bool, stdout: &[u8]) -> Result<i32, AppError> {
         _ => Err(AppError {
             code: reply.code.and_then(|code| serde_json::from_value(code.into()).ok()).unwrap_or(ErrorCode::LaunchRefused),
             detail: reply.detail,
+            path: None,
         }),
+    }
+}
+
+/// Longer than the helper's own limit of 30 seconds, so this only ends a helper that hangs.
+const HELPER_LIMIT: Duration = Duration::from_secs(35);
+
+/// Sends the request, waits for the reply and always collects the process.
+fn run_helper(helper: &mut Command, request: Vec<u8>, limit: Duration) -> Result<i32, AppError> {
+    let failed = |e: std::io::Error| ErrorCode::HelperFailed.with(e);
+    let mut child = helper
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn().map_err(failed)?;
+    let pipes = child.stdin.take().zip(child.stdout.take());
+    let reply = within(limit, move || -> std::io::Result<Vec<u8>> {
+        let (mut input, mut output) = pipes.ok_or(std::io::ErrorKind::BrokenPipe)?;
+        input.write_all(&request)?;
+        drop(input);
+        let mut reply = Vec::new();
+        output.read_to_end(&mut reply)?;
+        Ok(reply)
+    });
+    if reply.is_none() { let _ = child.kill(); }
+    let status = child.wait().map_err(failed)?;
+    match reply {
+        Some(reply) => read_reply(status.success(), &reply.map_err(failed)?),
+        None => Err(ErrorCode::LaunchTimeout.into()),
     }
 }
 
@@ -68,17 +97,8 @@ pub fn launch(app: &AppHandle, entry: &AppEntry, profile: &ProxyProfile) -> Resu
             environment: plan.environment,
             arguments: plan.arguments,
         };
-        let mut child = Command::new(helper)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn().map_err(|e| ErrorCode::HelperFailed.with(e))?;
-        if let Some(mut stdin) = child.stdin.take() {
-            let bytes = serde_json::to_vec(&request).map_err(|e| ErrorCode::Internal.with(e))?;
-            stdin.write_all(&bytes).map_err(|e| ErrorCode::HelperFailed.with(e))?;
-        }
-        let output = child.wait_with_output().map_err(|e| ErrorCode::HelperFailed.with(e))?;
-        Ok(LaunchResult { pid: read_reply(output.status.success(), &output.stdout)? })
+        let request = serde_json::to_vec(&request).map_err(|e| ErrorCode::Internal.with(e))?;
+        Ok(LaunchResult { pid: run_helper(&mut Command::new(helper), request, HELPER_LIMIT)? })
     }
 }
 
@@ -95,9 +115,43 @@ mod tests {
             (false, r#"{"code":"fromTheFuture"}"#, ErrorCode::LaunchRefused, None),
             (true, "{}", ErrorCode::LaunchRefused, None),
         ] {
-            let expected = AppError { code, detail: detail.map(str::to_owned) };
+            let expected = AppError { code, detail: detail.map(str::to_owned), path: None };
             assert_eq!(read_reply(success, stdout.as_bytes()), Err(expected));
         }
         assert_eq!(read_reply(false, b"").unwrap_err().code, ErrorCode::HelperFailed);
+    }
+
+    /// A stand-in for the helper.
+    #[cfg(unix)]
+    fn shell(script: &str) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", script]);
+        command
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn helper_gets_the_whole_request_and_its_reply_is_read() {
+        let mut helper = shell(r#"[ "$(wc -c)" -eq 300000 ] && echo '{"pid":42}'"#);
+        assert_eq!(run_helper(&mut helper, vec![b'x'; 300_000], HELPER_LIMIT), Ok(42));
+        let missing = run_helper(&mut Command::new("/nonexistent"), vec![], HELPER_LIMIT);
+        assert_eq!(missing.unwrap_err().code, ErrorCode::HelperFailed);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_silent_helper_is_stopped_and_collected() {
+        let note = std::env::temp_dir().join(format!("viaanything-helper-{}", std::process::id()));
+        let mut helper = shell(&format!("echo $$ > '{}'; exec sleep 60", note.display()));
+        let started = std::time::Instant::now();
+
+        let error = run_helper(&mut helper, vec![], Duration::from_secs(2)).unwrap_err();
+
+        assert_eq!(error.code, ErrorCode::LaunchTimeout);
+        assert!(started.elapsed() < Duration::from_secs(20));
+        let pid = std::fs::read_to_string(&note).unwrap();
+        // Signal 0 only asks whether the process still exists; an uncollected one would.
+        assert!(!Command::new("/bin/kill").args(["-0", pid.trim()]).stderr(Stdio::null()).status().unwrap().success());
+        std::fs::remove_file(note).unwrap();
     }
 }

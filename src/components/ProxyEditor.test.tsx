@@ -2,12 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast, Toaster } from "sonner";
 import { I18nProvider } from "@/lib/i18n";
 import type { ProxyProfile } from "@/lib/models";
 import { ProxyEditor } from "./ProxyEditor";
 
 const profile: ProxyProfile = { id: "p", name: "Local", scheme: "http", host: "127.0.0.1", port: 7890, bypass: ["localhost"] };
-const backend = vi.fn(async () => ({ reachable: true, latencyMs: 1 }));
+const backend = vi.fn(async (): Promise<unknown> => ({ reachable: true, latencyMs: 1 }));
 
 beforeEach(() => {
   backend.mockClear();
@@ -15,11 +16,11 @@ beforeEach(() => {
   vi.stubGlobal("isTauri", true);
   vi.stubGlobal("__TAURI_INTERNALS__", { invoke: backend });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
+afterEach(() => { toast.dismiss(); cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 function mount() {
   const onSave = vi.fn(async (_: ProxyProfile) => {});
-  render(<I18nProvider><ProxyEditor open initial={profile} onOpenChange={() => {}} onSave={onSave}/></I18nProvider>);
+  render(<I18nProvider><ProxyEditor open initial={profile} onOpenChange={() => {}} onSave={onSave}/><Toaster/></I18nProvider>);
   return { onSave, bypass: screen.getByLabelText<HTMLInputElement>(/BYPASS HOSTS/) };
 }
 
@@ -53,5 +54,20 @@ describe("bypass hosts field", () => {
     await userEvent.type(bypass, ", a;b");
     await userEvent.click(screen.getByRole("button", { name: "Save proxy" }));
     expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("port test", () => {
+  it("names the tested address, even when the form changed meanwhile", async () => {
+    let reply = (_: unknown) => {};
+    backend.mockImplementationOnce(() => new Promise((resolve) => { reply = resolve; }));
+    mount();
+    const test = screen.getByRole<HTMLButtonElement>("button", { name: "Test port" });
+    await userEvent.click(test);
+    expect(test.disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText(/PORT/), "1");
+    expect(test.disabled).toBe(false);
+    reply({ reachable: true, latencyMs: 3 });
+    expect(await screen.findByText("Port reachable: 127.0.0.1:7890 · 3 ms")).toBeTruthy();
   });
 });

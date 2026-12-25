@@ -11,6 +11,7 @@ import { isNativeBridgeUnavailableError } from "@/lib/nativeBridge";
 import type { AppEntry, AppState, ProxyProfile } from "@/lib/models";
 import { displayEndpoint } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
+import { useProgress } from "@/lib/useProgress";
 import brandMark from "../src-tauri/icons/icon.svg?raw";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
@@ -34,10 +35,11 @@ export default function App() {
   const [proxyEditor, setProxyEditor] = useState<{ open: boolean; initial: ProxyProfile | null }>({ open: false, initial: null });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<{ error: unknown } | null>(null);
-  const [launching, setLaunching] = useState<string | null>(null);
-  const [checking, setChecking] = useState<string | null>(null);
+  const { running: launching, track: trackLaunch } = useProgress();
+  const { running: checking, track: trackCheck } = useProgress();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
-  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  /** Port-test results by `host:port`, so a changed profile never shows the result of its old address. */
+  const [checks, setChecks] = useState<Record<string, boolean | undefined>>({});
 
   const reload = useCallback(async () => {
     try { setState(await api.loadState()); setLoadError(null); }
@@ -80,23 +82,24 @@ export default function App() {
   const askRemoveApp = (entry: AppEntry) => setConfirming({ title: t("apps.removeNamed", { name: entry.name }), description: t("apps.removeConfirm", { name: entry.name }), action: t("common.remove"), run: () => removeApp(entry) });
   const askRemoveProfile = (profile: ProxyProfile) => setConfirming({ title: t("proxy.deleteNamed", { name: profile.name }), description: t("proxy.removeConfirm", { name: profile.name }), action: t("common.delete"), run: () => removeProfile(profile) });
   const askReset = () => setConfirming({ title: t("status.resetTitle"), description: t("status.resetConfirm"), action: t("status.reset"), run: resetSettings });
-  async function launch(entry: AppEntry) {
-    setLaunching(entry.id);
+  const launch = (entry: AppEntry) => trackLaunch(entry.id, async () => {
     try {
       const result = await api.launchApp(entry.id);
       toast.success(t("apps.launched", { name: entry.name }), { description: t("apps.launchedDetail", { pid: result.pid }), duration: 6500 });
     } catch (error) { toastError(error, t, t("apps.launchFailed", { name: entry.name })); }
-    finally { setLaunching(null); }
-  }
+  });
   async function testProfile(profile: ProxyProfile) {
-    setChecking(profile.id);
-    try {
-      const result = await api.testProxy(profile);
-      setChecks((old) => ({ ...old, [profile.id]: result.reachable }));
-      if (result.reachable) toast.success(t("proxy.portReachable", { name: profile.name }), { description: t("proxy.reachableDetail") });
-      else toast.error(t("proxy.offline", { name: profile.name }), { description: t("proxy.unreachableDetail"), duration: 12000 });
-    } catch (error) { toastError(error, t); }
-    finally { setChecking(null); }
+    const endpoint = displayEndpoint(profile);
+    const setResult = (reachable?: boolean) => setChecks((old) => ({ ...old, [endpoint]: reachable }));
+    setResult();
+    await trackCheck(endpoint, async () => {
+      try {
+        const result = await api.testProxy(profile);
+        setResult(result.reachable);
+        if (result.reachable) toast.success(t("proxy.portReachable", { name: profile.name, endpoint }), { description: t("proxy.reachableDetail") });
+        else toast.error(t("proxy.offline", { name: profile.name, endpoint }), { description: t("proxy.unreachableDetail"), duration: 12000 });
+      } catch (error) { toastError(error, t); }
+    });
   }
 
   const runtimeMissing = loadError !== null && isNativeBridgeUnavailableError(loadError.error);
@@ -134,6 +137,7 @@ export default function App() {
             <strong>{t(runtimeMissing ? "status.runtimeTitle" : "status.loadError")}</strong>
             <p>{loadProblem.message}</p>
             {!runtimeMissing && <p>{t("status.loadErrorHint")}</p>}
+            {loadProblem.path && <p className="break-all text-[12px]">{t("error.path", { path: loadProblem.path })}</p>}
             {loadProblem.detail && <p className="break-words text-[12px]">{t("error.detail", { detail: loadProblem.detail })}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
@@ -152,7 +156,7 @@ export default function App() {
               <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold text-[var(--foreground)]">{entry.name}</div><div className="mt-1 truncate text-[11px] text-[var(--soft-foreground)]" title={entry.appPath}>{entry.appPath}</div></div>
               <div className="hidden min-w-[155px] max-w-[200px] shrink-0 md:block"><div className="truncate text-[12px] font-medium text-[var(--muted-foreground)]">{profile?.name ?? t("apps.missingProfile")}</div><div className="mt-1 truncate font-mono text-[10px] text-[var(--faint-foreground)]">{profile ? displayEndpoint(profile) : "—"}</div></div>
               <Badge className="hidden min-w-[110px] justify-center xl:inline-flex">{t(`mode.${entry.mode}`)}</Badge>
-              <div className="ml-2 flex shrink-0 items-center gap-1"><Button variant="ghost" size="icon" title={t("apps.edit")} aria-label={t("apps.editNamed", { name: entry.name })} onClick={() => showAppEditor(entry)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" title={t("apps.remove")} aria-label={t("apps.removeNamed", { name: entry.name })} onClick={() => askRemoveApp(entry)}><Trash2 size={15}/></Button><Button size="sm" className="ml-2" disabled={launching === entry.id} onClick={() => void launch(entry)}>{launching === entry.id ? <LoaderCircle size={13} className="animate-spin"/> : <Play size={13} fill="currentColor"/>} {t("apps.launch")}</Button></div>
+              <div className="ml-2 flex shrink-0 items-center gap-1"><Button variant="ghost" size="icon" title={t("apps.edit")} aria-label={t("apps.editNamed", { name: entry.name })} onClick={() => showAppEditor(entry)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" title={t("apps.remove")} aria-label={t("apps.removeNamed", { name: entry.name })} onClick={() => askRemoveApp(entry)}><Trash2 size={15}/></Button><Button size="sm" className="ml-2" disabled={launching.has(entry.id)} onClick={() => void launch(entry)}>{launching.has(entry.id) ? <LoaderCircle size={13} className="animate-spin"/> : <Play size={13} fill="currentColor"/>} {t("apps.launch")}</Button></div>
             </div>;
           })}</div> : <Empty title={state.apps.length && query ? t("apps.emptySearch") : t("apps.emptyTitle")} description={state.apps.length && query ? t("apps.emptySearchDetail") : t("apps.emptyDetail")} action={state.apps.length && query ? t("apps.clearSearch") : t("apps.addFirst")} onClick={() => state.apps.length && query ? setQuery("") : showAppEditor()}/>} 
           <div className="help-strip"><div className="help-strip-icon"><Activity size={18}/></div><div><strong>{t("apps.routingTitle")}</strong><p>{t("apps.routingDetail")}</p></div><button onClick={() => setView("about")} className="ml-auto flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[var(--primary)] hover:underline">{t("common.learnMore")} <ArrowRight size={13}/></button></div>
@@ -160,12 +164,16 @@ export default function App() {
         {!loadError && view === "proxies" && <>
           <div className="page-intro"><div><div className="eyebrow"><Radio size={13}/> {t("proxy.eyebrow")}</div><h1>{t("nav.proxies")}<span className="period">.</span></h1><p>{t("proxy.tagline")}</p></div><Button onClick={() => showProxyEditor()} disabled={!!loadError}><Plus size={16}/> {t("proxy.new")}</Button></div>
           <div className="section-heading mt-8"><div><h2>{t("proxy.saved")} <span className="section-count">{state.profiles.length}</span></h2><p>{t("proxy.savedDetail")}</p></div><SearchBox value={query} onChange={setQuery}/></div>
-          {loading ? <Loading/> : filteredProfiles.length ? <div className="proxy-grid">{filteredProfiles.map((profile) => <div className="proxy-card" key={profile.id}>
+          {loading ? <Loading/> : filteredProfiles.length ? <div className="proxy-grid">{filteredProfiles.map((profile) => {
+            const endpoint = displayEndpoint(profile);
+            const reachable = checks[endpoint];
+            return <div className="proxy-card" key={profile.id}>
             <div className="flex items-start justify-between"><div className="proxy-avatar"><Waypoints size={20}/></div><Badge className="uppercase">{profile.scheme}</Badge></div>
             <h3 className="mt-5 truncate text-[15px] font-semibold text-[var(--foreground)]">{profile.name}</h3>
-            <div className="mt-1 font-mono text-[12px] text-[var(--soft-foreground)]">{displayEndpoint(profile)}</div>
-            <div className="mt-5 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-4"><span className={`size-2 rounded-full ${checks[profile.id] === undefined ? "bg-[var(--border-strong)]" : checks[profile.id] ? "bg-[var(--success)]" : "bg-[var(--destructive)]"}`}/><span className="text-[11px] text-[var(--muted-foreground)]">{checks[profile.id] === undefined ? t("proxy.notTested") : checks[profile.id] ? t("proxy.reachable") : t("proxy.unreachable")}</span><div className="ml-auto flex gap-0.5"><Button variant="ghost" size="icon" aria-label={t("proxy.testNamed", { name: profile.name })} title={t("proxy.testPort")} onClick={() => void testProfile(profile)} disabled={checking === profile.id}>{checking === profile.id ? <LoaderCircle size={15} className="animate-spin"/> : <Activity size={15}/>}</Button><Button variant="ghost" size="icon" aria-label={t("proxy.editNamed", { name: profile.name })} onClick={() => showProxyEditor(profile)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" aria-label={t("proxy.deleteNamed", { name: profile.name })} onClick={() => askRemoveProfile(profile)}><Trash2 size={15}/></Button></div></div>
-          </div>)}</div> : <Empty title={t("proxy.empty")} description={t("proxy.emptyDetail")} action={t("proxy.new")} onClick={() => showProxyEditor()}/>}
+            <div className="mt-1 font-mono text-[12px] text-[var(--soft-foreground)]">{endpoint}</div>
+            <div className="mt-5 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-4"><span className={`size-2 rounded-full ${reachable === undefined ? "bg-[var(--border-strong)]" : reachable ? "bg-[var(--success)]" : "bg-[var(--destructive)]"}`}/><span className="text-[11px] text-[var(--muted-foreground)]">{reachable === undefined ? t("proxy.notTested") : reachable ? t("proxy.reachable") : t("proxy.unreachable")}</span><div className="ml-auto flex gap-0.5"><Button variant="ghost" size="icon" aria-label={t("proxy.testNamed", { name: profile.name })} title={t("proxy.testPort")} onClick={() => void testProfile(profile)} disabled={checking.has(endpoint)}>{checking.has(endpoint) ? <LoaderCircle size={15} className="animate-spin"/> : <Activity size={15}/>}</Button><Button variant="ghost" size="icon" aria-label={t("proxy.editNamed", { name: profile.name })} onClick={() => showProxyEditor(profile)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" aria-label={t("proxy.deleteNamed", { name: profile.name })} onClick={() => askRemoveProfile(profile)}><Trash2 size={15}/></Button></div></div>
+            </div>;
+          })}</div> : <Empty title={t("proxy.empty")} description={t("proxy.emptyDetail")} action={t("proxy.new")} onClick={() => showProxyEditor()}/>}
           <div className="help-strip"><div className="help-strip-icon"><ArrowDownRight size={18}/></div><div><strong>{t("proxy.existingTitle")}</strong><p>{t("proxy.existingDetail")}</p></div></div>
         </>}
         {view === "about" && <>

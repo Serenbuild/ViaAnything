@@ -3,8 +3,9 @@ import { ArrowRight, Check, LoaderCircle, Radio } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { ProxyProfile, ProxyScheme } from "@/lib/models";
-import { parseBypass, validateProfile } from "@/lib/validation";
+import { displayEndpoint, parseBypass, validateProfile } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
+import { useProgress } from "@/lib/useProgress";
 import { toastError } from "@/components/errorToast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -20,7 +21,7 @@ export function ProxyEditor({ open, initial, onOpenChange, onSave }: Props) {
   // Kept as typed: turning it into a list on every keystroke would remove the comma just entered.
   const [bypass, setBypass] = useState("");
   const [busy, setBusy] = useState(false);
-  const [testing, setTesting] = useState(false);
+  const { running, track } = useProgress();
   useEffect(() => {
     if (!open) return;
     const next = initial ? structuredClone(initial) : blank();
@@ -28,6 +29,7 @@ export function ProxyEditor({ open, initial, onOpenChange, onSave }: Props) {
     setBypass(next.bypass.join(", "));
   }, [open, initial]);
   const draft = (): ProxyProfile => ({ ...form, name: form.name.trim(), host: form.host.trim(), bypass: parseBypass(bypass) });
+  const testing = running.has(displayEndpoint(draft()));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -43,13 +45,15 @@ export function ProxyEditor({ open, initial, onOpenChange, onSave }: Props) {
     const profile = draft();
     const problem = validateProfile(profile);
     if (problem) return toast.error(t(problem));
-    setTesting(true);
-    try {
-      const result = await api.testProxy(profile);
-      if (result.reachable) toast.success(t("proxyForm.portOk", { latency: result.latencyMs ?? "—" }), { description: t("proxy.reachableDetail") });
-      else toast.error(t("proxyForm.portFail"), { description: t("proxy.unreachableDetail"), duration: 12000 });
-    } catch (error) { toastError(error, t); }
-    finally { setTesting(false); }
+    // The form can change before the reply arrives, so the result names what was tested.
+    const endpoint = displayEndpoint(profile);
+    await track(endpoint, async () => {
+      try {
+        const result = await api.testProxy(profile);
+        if (result.reachable) toast.success(t("proxyForm.portOk", { endpoint, latency: result.latencyMs ?? "—" }), { description: t("proxy.reachableDetail") });
+        else toast.error(t("proxyForm.portFail", { endpoint }), { description: t("proxy.unreachableDetail"), duration: 12000 });
+      } catch (error) { toastError(error, t); }
+    });
   }
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent>
     <div className="mb-6 flex size-11 items-center justify-center rounded-[14px] bg-[var(--primary-subtle)] text-[var(--primary)]"><Radio size={21}/></div>

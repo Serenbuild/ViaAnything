@@ -1,4 +1,6 @@
-use tauri::{AppHandle, State};
+use std::sync::{Mutex, PoisonError};
+
+use tauri::{AppHandle, Manager, State};
 use crate::{
     error::{AppError, ErrorCode},
     launch::{launch, LaunchResult},
@@ -6,6 +8,18 @@ use crate::{
     proxy::{address, check_proxy, ProxyCheck},
     store::{AppStore, ResetResult},
 };
+
+/// Runs slow work away from the main thread, which has to keep the window responsive.
+async fn in_background<T: Send + 'static>(work: impl FnOnce() -> Result<T, AppError> + Send + 'static) -> Result<T, AppError> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| ErrorCode::Internal.with(e))?
+}
+
+/// Two launches at once could both find that the app is not running, and start it twice.
+fn one_at_a_time<T>(launch: impl FnOnce() -> T) -> T {
+    static LAUNCHING: Mutex<()> = Mutex::new(());
+    let _turn = LAUNCHING.lock().unwrap_or_else(PoisonError::into_inner);
+    launch()
+}
 
 #[tauri::command]
 pub fn load_state(store: State<'_, AppStore>) -> Result<AppState, AppError> {
@@ -74,13 +88,17 @@ pub fn delete_app(id: String, store: State<'_, AppStore>) -> Result<AppState, Ap
 }
 
 #[tauri::command]
-pub fn test_proxy(profile: ProxyProfile) -> Result<ProxyCheck, AppError> {
-    check_proxy(&profile)
+pub async fn test_proxy(profile: ProxyProfile) -> Result<ProxyCheck, AppError> {
+    in_background(move || check_proxy(&profile)).await
 }
 
 #[tauri::command]
-pub fn launch_app(id: String, app: AppHandle, store: State<'_, AppStore>) -> Result<LaunchResult, AppError> {
-    let snapshot = store.snapshot()?;
+pub async fn launch_app(id: String, app: AppHandle) -> Result<LaunchResult, AppError> {
+    in_background(move || one_at_a_time(|| launch_saved(&id, &app))).await
+}
+
+fn launch_saved(id: &str, app: &AppHandle) -> Result<LaunchResult, AppError> {
+    let snapshot = app.state::<AppStore>().snapshot()?;
     let entry = snapshot.apps.iter().find(|item| item.id == id)
         .ok_or(ErrorCode::AppMissing)?;
     let profile = snapshot.profiles.iter().find(|item| item.id == entry.profile_id)
@@ -90,13 +108,36 @@ pub fn launch_app(id: String, app: AppHandle, store: State<'_, AppStore>) -> Res
     if !check.reachable {
         return Err(ErrorCode::ProxyUnreachable.with(address(profile)));
     }
-    launch(&app, entry, profile)
+    launch(app, entry, profile)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::LaunchMode;
+    use std::{sync::atomic::{AtomicUsize, Ordering}, thread, time::Duration};
+
+    #[test]
+    fn background_work_leaves_the_calling_thread() {
+        let caller = thread::current().id();
+        let worker = tauri::async_runtime::block_on(in_background(|| Ok(thread::current().id()))).unwrap();
+        assert_ne!(worker, caller);
+        let error = tauri::async_runtime::block_on(in_background::<()>(|| Err(ErrorCode::AppMissing.into()))).unwrap_err();
+        assert_eq!(error.code, ErrorCode::AppMissing);
+    }
+
+    #[test]
+    fn launches_never_overlap() {
+        static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+        let overlaps = |_| thread::spawn(|| one_at_a_time(|| {
+            let others = ACTIVE.fetch_add(1, Ordering::SeqCst);
+            thread::sleep(Duration::from_millis(20));
+            ACTIVE.fetch_sub(1, Ordering::SeqCst);
+            others
+        }));
+        let launches: Vec<_> = (0..8).map(overlaps).collect();
+        assert!(launches.into_iter().all(|launch| launch.join().unwrap() == 0));
+    }
 
     #[test]
     fn a_proxy_in_use_or_the_last_one_cannot_be_deleted() {

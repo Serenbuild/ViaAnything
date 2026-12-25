@@ -14,7 +14,7 @@ fn migrate_legacy_settings(config_dir: &Path) -> Result<(), AppError> {
     if target.exists() || !source.is_file() {
         return Ok(());
     }
-    let fail = |e: std::io::Error| ErrorCode::MigrationFailed.with(e);
+    let fail = |e: std::io::Error| ErrorCode::MigrationFailed.with(e).at(config_dir);
     fs::create_dir_all(config_dir).map_err(fail)?;
     let temp = config_dir.join("state.json.tmp");
     fs::copy(&source, &temp).map_err(fail)?;
@@ -32,12 +32,12 @@ fn load(config_dir: &Path) -> Result<AppState, AppError> {
     if !path.exists() {
         return Ok(AppState::default());
     }
-    let raw = fs::read(&path).map_err(|e| ErrorCode::SettingsUnreadable.with(e))?;
-    let damaged = |e: serde_json::Error| ErrorCode::SettingsDamaged.with(e);
+    let raw = fs::read(&path).map_err(|e| ErrorCode::SettingsUnreadable.with(e).at(&path))?;
+    let damaged = |e: serde_json::Error| ErrorCode::SettingsDamaged.with(e).at(&path);
     // The version first: a newer format may not fit the current structure at all.
     let version: SchemaVersion = serde_json::from_slice(&raw).map_err(damaged)?;
     if version.schema_version != 1 {
-        return Err(ErrorCode::SettingsUnsupported.with(format!("schemaVersion {}", version.schema_version)));
+        return Err(ErrorCode::SettingsUnsupported.with(format!("schemaVersion {}", version.schema_version)).at(&path));
     }
     let loaded = serde_json::from_slice(&raw).map_err(damaged)?;
     Ok(loaded)
@@ -96,15 +96,19 @@ impl AppStore {
         if guard.is_ok() {
             return Err(ErrorCode::SettingsHealthy.into());
         }
-        let backup = self.back_up().map_err(|e| ErrorCode::SettingsNotBackedUp.with(e))?;
+        let backup = self.back_up().map_err(|e| ErrorCode::SettingsNotBackedUp.with(e).at(&self.file()))?;
         let state = AppState::default();
         self.write(&state)?;
         *guard = Ok(state.clone());
         Ok(ResetResult { state, backup: backup.map(|path| path.display().to_string()) })
     }
 
+    fn file(&self) -> PathBuf {
+        self.config_dir.join("state.json")
+    }
+
     fn back_up(&self) -> std::io::Result<Option<PathBuf>> {
-        let path = self.config_dir.join("state.json");
+        let path = self.file();
         if !path.exists() {
             return Ok(None);
         }
@@ -120,11 +124,11 @@ impl AppStore {
 
     fn write(&self, state: &AppState) -> Result<(), AppError> {
         let bytes = serde_json::to_vec_pretty(state).map_err(|e| ErrorCode::Internal.with(e))?;
-        let fail = |e: std::io::Error| ErrorCode::SettingsNotSaved.with(e);
+        let fail = |e: std::io::Error| ErrorCode::SettingsNotSaved.with(e).at(&self.file());
         fs::create_dir_all(&self.config_dir).map_err(fail)?;
         let temp = self.config_dir.join("state.json.tmp");
         fs::write(&temp, &bytes).map_err(fail)?;
-        fs::rename(&temp, self.config_dir.join("state.json")).map_err(fail)
+        fs::rename(&temp, self.file()).map_err(fail)
     }
 }
 
@@ -201,7 +205,8 @@ mod tests {
 
             let store = AppStore::open(dir.clone());
 
-            assert_eq!(store.snapshot().unwrap_err().code, code);
+            let error = store.snapshot().unwrap_err();
+            assert_eq!((error.code, error.path), (code, Some(dir.join("state.json").display().to_string())));
             assert_eq!(store.load().unwrap_err().code, code);
             assert!(store.update(|_| panic!("must not edit unloaded settings")).is_err());
             assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), raw);
@@ -280,7 +285,8 @@ mod tests {
         fs::write(&dir, "a file where the directory belongs").unwrap();
 
         let store = AppStore::open(dir.clone());
-        assert_eq!(store.snapshot().unwrap_err().code, ErrorCode::MigrationFailed);
+        let error = store.snapshot().unwrap_err();
+        assert_eq!((error.code, error.path), (ErrorCode::MigrationFailed, Some(dir.display().to_string())));
 
         fs::remove_file(&dir).unwrap();
         assert!(store.load().unwrap().profiles.is_empty());
@@ -298,7 +304,8 @@ mod tests {
 
         let result = store.update(|state| { state.profiles.clear(); Ok(()) });
 
-        assert_eq!(result.unwrap_err().code, ErrorCode::SettingsNotSaved);
+        let error = result.unwrap_err();
+        assert_eq!((error.code, error.path), (ErrorCode::SettingsNotSaved, Some(dir.join("state.json").display().to_string())));
         assert_eq!(store.snapshot().unwrap().profiles.len(), 1);
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }

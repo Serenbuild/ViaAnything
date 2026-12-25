@@ -5,10 +5,10 @@
 | Test group | Command | Coverage |
 |---|---|---|
 | TS validation and helper formatting | `npm test` | Port, host, bypass, absolute `.app` path, display output. |
-| Rendered UI behavior | `npm test` | Confirmation before deleting, settings recovery and the bypass field, in jsdom with a mocked IPC bridge. |
+| Rendered UI behavior | `npm test` | Confirmation before deleting, settings recovery, the bypass field, and port-test results and progress with replies in any order, in jsdom with a mocked IPC bridge. |
 | Translated errors | `npm test`, `npm run test:rust`, `npm run test:macos-launch` | Same codes in Rust, TypeScript and the Swift helper; every code explained in both languages. |
 | TS strict types | `npm run typecheck` | Props, JSON DTOs, state flow. |
-| Rust pure unit tests | `npm run test:rust` | Unreadable settings, reset backups, legacy migration, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
+| Rust pure unit tests | `npm run test:rust` | Unreadable settings, reset backups, time limits, launches that take turns, a silent helper, legacy migration, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
 | macOS helper compile | `npm run prepare:macos` | Swift/AppKit compile + app icons. |
 | Native LaunchServices fixture | `npm run test:macos-launch` | Actual target environment/arguments with poisoned parent proxies; HTTP, SOCKS5 and Chromium-only. Requires a macOS GUI session; skipped on other OSes. |
 | Frontend bundle | `npm run web:build` | React/Vite output and toolchain. |
@@ -18,12 +18,15 @@
 - [ ] Clone, `npm install`, `npm run dev` opens a stable interactive window.
 - [ ] Add/edit/delete profile; state survives quit and restart.
 - [ ] Delete an app and a proxy: nothing is removed until the in-app dialog is confirmed.
-- [ ] Start with a damaged `state.json`: the window opens with the reason; reset keeps the original bytes in `state.damaged-*.json`.
+- [ ] Start with a damaged `state.json`: the window opens with the reason and the location of the file; reset keeps the original bytes in `state.damaged-*.json`.
 - [ ] In Chinese and in English: launch with the proxy stopped, and launch an app that is already running; each message says what to do next.
 - [ ] Choose `.app` using native file chooser; if app bundles appear as directories, enter absolute path manually.
 - [ ] Add/edit/remove app; original `.app` remains untouched.
 - [ ] Start local HTTP test proxy, test TCP endpoint, launch an env-aware app; confirm PID.
 - [ ] Start SOCKS5 listener, validate env and Chromium scenarios with compatible real targets.
+- [ ] Test a proxy whose host does not answer: the window can be moved and used meanwhile.
+- [ ] Test a proxy, then change its port: the card shows no result for the new address.
+- [ ] Open the app on macOS 14; on macOS 13 the system refuses to open it.
 - [ ] Stop listener: verify fail-closed and no target app start.
 - [ ] Keep selected app running: verify explicit rejection and no success notification.
 - [ ] For each supported target app, independently verify proxy exit IP and DNS; document apps that ignore settings.

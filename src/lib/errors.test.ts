@@ -18,20 +18,19 @@ describe("native error messages", () => {
     expect(chinese.detail).toBeNull();
   });
   it("keeps technical text apart from the message", () => {
-    const { message, detail } = describeError({ code: "settingsDamaged", detail: "EOF at line 1" }, t("zh-CN"));
-    expect(message).toBe(zhCN["error.settingsDamaged"]);
-    expect(detail).toBe("EOF at line 1");
+    const error = { code: "settingsDamaged", detail: "EOF at line 1", path: "/config/state.json" };
+    expect(describeError(error, t("zh-CN"))).toEqual({ message: zhCN["error.settingsDamaged"], detail: "EOF at line 1", path: "/config/state.json" });
   });
   it.each([
     ["a plugin's text", "dialog.open not allowed", "dialog.open not allowed"],
     ["an Error", new Error("boom"), "boom"],
     ["an unknown code", { code: "toString", detail: "x" }, '{"code":"toString","detail":"x"}'],
   ])("wraps %s in a translated general message", (_, error, detail) => {
-    expect(describeError(error, t("zh-CN"))).toEqual({ message: zhCN["error.unknown"], detail });
+    expect(describeError(error, t("zh-CN"))).toEqual({ message: zhCN["error.unknown"], detail, path: null });
     expect(describeError(error, t("en")).message).toBe(en["error.unknown"]);
   });
   it("points to the desktop window when the native bridge is missing", () => {
-    expect(describeError(new NativeBridgeUnavailableError(), t("zh-CN"))).toEqual({ message: zhCN["status.runtimeHint"], detail: null });
+    expect(describeError(new NativeBridgeUnavailableError(), t("zh-CN"))).toEqual({ message: zhCN["status.runtimeHint"], detail: null, path: null });
   });
   it("never advises weakening security or going around the proxy", () => {
     for (const locale of ["en", "zh-CN"] as const) for (const key of Object.values(ERROR_MESSAGES)) {

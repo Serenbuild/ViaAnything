@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { toast, Toaster } from "sonner";
 import App from "./App";
 import { I18nProvider } from "./lib/i18n";
-import type { AppState } from "./lib/models";
+import type { AppState, ProxyProfile } from "./lib/models";
 import { ThemeProvider } from "./lib/theme";
 
 const saved: AppState = {
@@ -16,18 +16,19 @@ const saved: AppState = {
   ],
   apps: [{ id: "a", name: "Chrome", appPath: "/Applications/Google Chrome.app", profileId: "p", mode: "chromium" }],
 };
-const DAMAGED = { code: "settingsDamaged", detail: "EOF at line 1" };
+const DAMAGED = { code: "settingsDamaged", detail: "EOF at line 1", path: "/config/state.json" };
 
 let state: AppState;
 let loadFailure: unknown;
-let replies: Record<string, () => unknown>;
+let replies: Record<string, (args?: { id?: string; profile?: ProxyProfile }) => unknown>;
 let confirmSpy: ReturnType<typeof vi.fn>;
-const backend = vi.fn(async (command: string, args?: { id?: string }): Promise<unknown> => {
-  if (replies[command]) return replies[command]();
+const backend = vi.fn(async (command: string, args?: { id?: string; profile?: ProxyProfile }): Promise<unknown> => {
+  if (replies[command]) return replies[command](args);
   switch (command) {
     case "load_state": if (loadFailure) throw loadFailure; return state;
     case "delete_app": return state = { ...state, apps: state.apps.filter((app) => app.id !== args?.id) };
     case "delete_profile": return state = { ...state, profiles: state.profiles.filter((profile) => profile.id !== args?.id) };
+    case "save_profile": return state = { ...state, profiles: state.profiles.map((profile) => profile.id === args?.profile?.id ? args.profile : profile) };
     case "reset_settings": loadFailure = null; return { state, backup: "/config/state.damaged-1.json" };
     default: return null;
   }
@@ -93,10 +94,12 @@ describe("settings that cannot be loaded", () => {
     const banner = await screen.findByRole("alert");
     expect(banner.textContent).toContain("The settings file is damaged");
     expect(banner.textContent).toContain("Technical detail: EOF at line 1");
+    expect(banner.textContent).toContain("Location: /config/state.json");
 
     await userEvent.click(screen.getByRole("button", { name: "简体中文" }));
     expect(banner.textContent).toContain("配置文件已损坏");
     expect(banner.textContent).toContain("技术详情：EOF at line 1");
+    expect(banner.textContent).toContain("位置：/config/state.json");
     expect(banner.textContent).not.toContain("damaged");
     await userEvent.click(screen.getByRole("button", { name: "English" }));
 
@@ -132,8 +135,93 @@ describe("settings that cannot be loaded", () => {
   });
 });
 
+describe("port tests and launches in progress", () => {
+  /** Replies that arrive when the test says so, by `host:port` or application ID. */
+  function pending(command: string) {
+    const settle: Record<string, { resolve: (value: unknown) => void; reject: (error: unknown) => void }> = {};
+    replies[command] = (args) => new Promise((resolve, reject) => { settle[args?.id ?? `${args?.profile?.host}:${args?.profile?.port}`] = { resolve, reject }; });
+    return settle;
+  }
+  const card = (name: string) => within(screen.getByText(name).closest<HTMLElement>(".proxy-card")!);
+  const busy = (label: string) => screen.getByLabelText<HTMLButtonElement>(label).disabled;
+  async function changePort(name: string, port: string) {
+    await userEvent.click(screen.getByLabelText(`Edit ${name}`));
+    const field = within(await screen.findByRole("dialog")).getByLabelText(/PORT/);
+    await userEvent.clear(field);
+    await userEvent.type(field, port);
+    await userEvent.click(screen.getByRole("button", { name: "Save proxy" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+  async function mountProxies() {
+    mount();
+    await screen.findByText("Chrome");
+    await openProxies();
+  }
+
+  it("shows a result only for the address that was tested", async () => {
+    replies.test_proxy = () => ({ reachable: true, latencyMs: 1 });
+    await mountProxies();
+    await userEvent.click(screen.getByLabelText("Test Local"));
+    await card("Local").findByText("TCP port reachable");
+    expect(card("Spare").queryByText("TCP port reachable")).toBeNull();
+
+    await changePort("Local", "7891");
+    expect(card("Local").getByText("127.0.0.1:7891")).toBeTruthy();
+    expect(card("Local").getByText("No test result yet")).toBeTruthy();
+  });
+
+  it("ignores a late reply about the previous address", async () => {
+    const replyTo = pending("test_proxy");
+    await mountProxies();
+    await userEvent.click(screen.getByLabelText("Test Local"));
+    await changePort("Local", "7891");
+    expect(busy("Test Local")).toBe(false);
+    await userEvent.click(screen.getByLabelText("Test Local"));
+    replyTo["127.0.0.1:7891"].resolve({ reachable: false, latencyMs: null });
+    await card("Local").findByText("TCP port unreachable");
+    replyTo["127.0.0.1:7890"].resolve({ reachable: true, latencyMs: 1 });
+    await screen.findByText("Local · Port reachable: 127.0.0.1:7890");
+    expect(card("Local").getByText("TCP port unreachable")).toBeTruthy();
+  });
+
+  it("drops the old result when a new test fails with an error", async () => {
+    replies.test_proxy = () => ({ reachable: true, latencyMs: 1 });
+    await mountProxies();
+    await userEvent.click(screen.getByLabelText("Test Local"));
+    await card("Local").findByText("TCP port reachable");
+    replies.test_proxy = () => { throw { code: "proxyHostUnresolved", detail: null }; };
+    await userEvent.click(screen.getByLabelText("Test Local"));
+    await screen.findByText(/host name could not be found/);
+    expect(card("Local").getByText("No test result yet")).toBeTruthy();
+  });
+
+  it("keeps the progress of two tests apart", async () => {
+    const replyTo = pending("test_proxy");
+    await mountProxies();
+    await userEvent.click(screen.getByLabelText("Test Local"));
+    await userEvent.click(screen.getByLabelText("Test Spare"));
+    expect([busy("Test Local"), busy("Test Spare")]).toEqual([true, true]);
+    replyTo["127.0.0.1:7890"].resolve({ reachable: true, latencyMs: 1 });
+    await waitFor(() => expect(busy("Test Local")).toBe(false));
+    expect(busy("Test Spare")).toBe(true);
+  });
+
+  it("keeps the progress of two launches apart", async () => {
+    state.apps.push({ ...state.apps[0], id: "b", name: "Slack" });
+    const replyTo = pending("launch_app");
+    mount();
+    await screen.findByText("Slack");
+    const buttons = () => screen.getAllByRole<HTMLButtonElement>("button", { name: "Launch" });
+    await userEvent.click(buttons()[0]);
+    await userEvent.click(buttons()[1]);
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
+    replyTo.a.reject({ code: "alreadyRunning", detail: null });
+    await waitFor(() => expect(buttons().map((button) => button.disabled)).toEqual([false, true]));
+  });
+});
+
 describe("messages in the selected language", () => {
-  const fail = (code: string, detail: string | null = null) => () => { throw { code, detail }; };
+  const fail = (code: string, detail: string | null = null, path: string | null = null) => () => { throw { code, detail, path }; };
   beforeEach(() => localStorage.setItem("viaanything.locale", "zh-CN"));
 
   it("explains a refused launch and what to do about it", async () => {
@@ -150,6 +238,15 @@ describe("messages in the selected language", () => {
     await userEvent.click(await screen.findByRole("button", { name: "启动" }));
     expect(await screen.findByText("技术详情：127.0.0.1:7890")).toBeTruthy();
     expect(screen.getByText(/请确认代理客户端正在运行/)).toBeTruthy();
+  });
+
+  it("says where the settings are when a change cannot be saved", async () => {
+    replies.delete_app = fail("settingsNotSaved", "Permission denied (os error 13)", "/config/state.json");
+    mount();
+    await userEvent.click(await screen.findByLabelText("移除 Chrome"));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "移除" }));
+    expect(await screen.findByText(/更改没有保存成功/)).toBeTruthy();
+    expect(screen.getByText("位置：/config/state.json")).toBeTruthy();
   });
 
   it("explains why a proxy in use cannot be deleted", async () => {

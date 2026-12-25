@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{fmt::Display, path::Path};
 
 use serde::{Deserialize, Serialize};
 
@@ -43,17 +43,25 @@ pub struct AppError {
     pub code: ErrorCode,
     /// Technical text from the system or a parser, shown as it is below the explanation.
     pub detail: Option<String>,
+    /// The file or folder that the user may have to look at.
+    pub path: Option<String>,
+}
+
+impl AppError {
+    pub fn at(self, path: &Path) -> Self {
+        Self { path: Some(path.display().to_string()), ..self }
+    }
 }
 
 impl ErrorCode {
     pub fn with(self, detail: impl Display) -> AppError {
-        AppError { code: self, detail: Some(detail.to_string()) }
+        AppError { code: self, detail: Some(detail.to_string()), path: None }
     }
 }
 
 impl From<ErrorCode> for AppError {
     fn from(code: ErrorCode) -> Self {
-        Self { code, detail: None }
+        Self { code, detail: None, path: None }
     }
 }
 
@@ -72,9 +80,10 @@ mod tests {
     }
 
     #[test]
-    fn errors_cross_ipc_as_code_and_detail() {
+    fn errors_cross_ipc_as_code_detail_and_path() {
         let json = |error: AppError| serde_json::to_string(&error).unwrap();
-        assert_eq!(json(ErrorCode::ProfileInUse.into()), r#"{"code":"profileInUse","detail":null}"#);
-        assert_eq!(json(ErrorCode::ProxyUnreachable.with("[::1]:1")), r#"{"code":"proxyUnreachable","detail":"[::1]:1"}"#);
+        assert_eq!(json(ErrorCode::ProfileInUse.into()), r#"{"code":"profileInUse","detail":null,"path":null}"#);
+        assert_eq!(json(ErrorCode::ProxyUnreachable.with("[::1]:1")), r#"{"code":"proxyUnreachable","detail":"[::1]:1","path":null}"#);
+        assert_eq!(json(ErrorCode::SettingsDamaged.with("EOF").at(Path::new("/c/state.json"))), r#"{"code":"settingsDamaged","detail":"EOF","path":"/c/state.json"}"#);
     }
 }

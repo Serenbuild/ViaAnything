@@ -34,7 +34,15 @@ Do not enable App Sandbox: Apple explicitly ignores `NSWorkspace.OpenConfigurati
 
 ### Errors
 
-Rust and the Swift helper report a stable code plus optional technical detail, never a sentence for the user. The UI maps each code to a Chinese and an English explanation that says what to do next (`src-tauri/src/error.rs`, `src/lib/errors.ts`, SDD-022).
+Rust and the Swift helper report a stable code plus optional technical detail and file location, never a sentence for the user. The UI maps each code to a Chinese and an English explanation that says what to do next (`src-tauri/src/error.rs`, `src/lib/errors.ts`, SDD-022).
+
+### Slow work
+
+`test_proxy` and `launch_app` run on background threads with time limits, so the window stays responsive. Launches take turns: two at once could both find the target app "not running". The UI keeps port-test results by `host:port`, not by profile (SDD-024). All other commands are short and run on the main thread.
+
+### Supported systems
+
+macOS 14 or later, because the interface runs in the WebKit that ships with macOS (ADR-0002).
 
 ### Data file
 
