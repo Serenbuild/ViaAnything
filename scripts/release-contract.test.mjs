@@ -179,12 +179,14 @@ describe("draft creation", () => {
       writeFileSync(join(root, "release-assets/SHA256SUMS.txt"), sums.join(""));
       change(join(root, "release-assets"));
       writeFileSync(join(root, "bin/gh"), `#!/bin/sh\nif [ "$2" = list ]; then echo "$RELEASES"; exit ${lookup}; fi\necho "$@" > created\n`, { mode: 0o755 });
+      // Bash reads this file when its input is a socket, as it is here, unless told otherwise.
+      writeFileSync(join(root, ".bashrc"), "exit 4\n");
       const job = jobs(workflow).publish;
       const steps = ["Accept only the expected files", "Create GitHub draft prerelease — do not publish"].map((step) => script(job, step));
       let status = 0;
-      for (const step of steps) if (status === 0) status = spawnSync("bash", ["-e", "-c", step], {
+      for (const step of steps) if (status === 0) status = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step], { // As GitHub does.
         cwd: root, encoding: "utf8",
-        env: { PATH: `${join(root, "bin")}:${process.env.PATH}`, RELEASE_TAG: tag, RELEASES: releases, GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "c".repeat(40) },
+        env: { HOME: root, PATH: `${join(root, "bin")}:${process.env.PATH}`, RELEASE_TAG: tag, RELEASES: releases, GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "c".repeat(40) },
       }).status;
       return { status, created: existsSync(join(root, "created")) ? readFileSync(join(root, "created"), "utf8") : null };
     } finally { rmSync(root, { recursive: true, force: true }); }
