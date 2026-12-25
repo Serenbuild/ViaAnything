@@ -1,6 +1,6 @@
 # ViaAnything — Intel Mac unsigned preview / Intel Mac 未签名测试版
 
-**Intel x86_64 only · macOS 12+ · developer preview · not notarized · not yet accepted on a real Intel Mac.**
+**Intel x86_64 only · macOS 14+ · developer preview · not notarized · not yet accepted on a real Intel Mac.**
 **仅适用于 Intel 芯片 Mac；未经 Apple 签名/公证，尚未完成 Intel 真机验收。**
 
 ## 下载与安装
@@ -15,7 +15,7 @@
 
 ## 真机验收清单（待完成）
 
-- [ ] 在**真实 Intel Mac（x86_64，macOS 12+）** 打开 GUI。
+- [ ] 在**真实 Intel Mac（x86_64，macOS 14+）** 打开 GUI。
 - [ ] 点击“添加应用 → 浏览”，默认打开 `/Applications`，可选择其他目录的 `.app`。
 - [ ] 创建或修改 HTTP / SOCKS5 代理配置，重启应用确认设置持久化。
 - [ ] 验证代理端口不可达会阻止启动。

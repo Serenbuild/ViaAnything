@@ -2,7 +2,7 @@
 
 ## 简体中文
 
-适用于 Codex、Claude Code、Cursor 等可执行本地终端命令的 Agent。**稳定默认平台只有 macOS Apple Silicon arm64。** Intel 是必须显式 `--intel-preview` 的测试版，Windows 有独立客户端。
+适用于 Codex、Claude Code、Cursor 等可执行本地终端命令的 Agent。**稳定默认平台只有 Apple Silicon arm64，需要 macOS 14+。** Intel 是必须显式 `--intel-preview` 的测试版，Windows 有独立客户端。
 
 **先下载、检查源码，再执行；避免直接 `curl | bash`。**
 
@@ -23,7 +23,7 @@ bash "$INSTALLER" --install --yes --no-launch
 |---|---|---|
 | 0 | 安装成功 / 状态检查成功 | 确认 `~/Applications/ViaAnything.app` 存在，可按需要打开 |
 | 20 | `USER_ACTION_REQUIRED`、`APP_IS_RUNNING` | Xcode 开发工具首次安装需要用户在苹果系统窗口批准，或需要先退出旧 APP；完成后重新执行原安装命令 |
-| 21 | `UNSUPPORTED_PLATFORM` | 检查 CPU/OS；Intel 仅在用户明确接受测试版后使用 `--intel-preview` |
+| 21 | `UNSUPPORTED_PLATFORM` | 检查 CPU 和系统版本；macOS 13 及更早版本需要用户先升级系统；Intel 仅在用户明确接受测试版后使用 `--intel-preview` |
 | 22 | `CONSENT_REQUIRED` | 先请用户同意，再使用 `--yes` |
 | 23 | 下载/完整性失败 | 检查网络/代理/官方来源，**不得跳过 SHA-256 或关闭 TLS 校验** |
 | 24 | 工具链/构建失败 | 查看 `~/Library/Application Support/ViaAnything/installer/installer-last.log`，定位失败后重试 |
@@ -35,7 +35,7 @@ bash "$INSTALLER" --install --yes --no-launch
 
 ## English
 
-This guide helps terminal-capable Agents (Codex, Claude Code, Cursor) install ViaAnything from trusted source. **Stable support is macOS Apple Silicon only.** Intel must opt into the experimental `--intel-preview` branch; Windows has a separate client.
+This guide helps terminal-capable Agents (Codex, Claude Code, Cursor) install ViaAnything from trusted source. **Stable support is Apple Silicon only, on macOS 14+.** Intel must opt into the experimental `--intel-preview` branch; Windows has a separate client.
 
 First download and review the script rather than piping remote code directly into a shell:
 
@@ -50,6 +50,6 @@ bash "$INSTALLER" --install --yes --no-launch
 
 Only use `--yes` after explicit user consent. The script installs user-local Node 22 (official SHA-256 verification), stable Rust, resolves GitHub source to an immutable commit SHA, builds and architecture-checks the native app, then installs it in `~/Applications/ViaAnything.app`. It backs up the previous app and preserves saved user configuration. No Git, Homebrew, sudo, global proxy modifications or Gatekeeper bypass are required.
 
-`--check --json` is read-only; parse readiness fields rather than relying on its successful exit code. Exit `20` indicates required **human macOS dialog confirmation** (Xcode Command Line Tools) or an already-running app; wait for the user and rerun the identical command. Exit `21` is unsupported platform, `22` authorization needed, `23` download/integrity error, `24` toolchain/build error, `25` install error. Examine the build log under `~/Library/Application Support/ViaAnything/installer/installer-last.log` when required. Never bypass checksum validation, disable TLS/security checks, or upload credentials.
+`--check --json` is read-only; parse readiness fields rather than relying on its successful exit code. Exit `20` indicates required **human macOS dialog confirmation** (Xcode Command Line Tools) or an already-running app; wait for the user and rerun the identical command. Exit `21` is an unsupported platform or a macOS older than 14 (the user has to update macOS first), `22` authorization needed, `23` download/integrity error, `24` toolchain/build error, `25` install error. Examine the build log under `~/Library/Application Support/ViaAnything/installer/installer-last.log` when required. Never bypass checksum validation, disable TLS/security checks, or upload credentials.
 
 A user-local source build is **not** a notarized/signed binary Release. The first build may consume multiple GB and take 10–30+ minutes. To pin a reproducible ref, supply `--ref <Git commit SHA>`; to test Intel explicitly, supply `--intel-preview` and accept its unverified status.

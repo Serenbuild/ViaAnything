@@ -108,3 +108,19 @@ describe("unsigned bundles are still sealed", () => {
     }
   });
 });
+
+describe("supported macOS version", () => {
+  it("is the same for the app, the helper, the installer and the documentation", () => {
+    const minimum = conf.bundle.macOS.minimumSystemVersion;
+    assert.equal(minimum, "14.0");
+    const major = minimum.split(".")[0];
+    for (const arch of ["arm64", "x86_64"]) assert.ok(read("./prepare-macos.sh").includes(`"${arch}-apple-macos${minimum}"`), arch);
+    assert.match(read("./install-macos.sh"), new RegExp(`^MIN_MACOS=${major}$`, "m"));
+    for (const doc of [en, zh]) assert.ok(doc.includes(`badge/macOS-${major}%2B`));
+    for (const doc of [en, zh, previewDoc, read("../docs/INTEL_PREVIEW.md"), read("../docs/AGENT_INSTALL.md")]) {
+      const named = [...doc.matchAll(/macOS (\d+)\+/g)].map(([, version]) => version);
+      assert.ok(named.length > 0);
+      assert.deepEqual(named.filter((version) => version !== major), []);
+    }
+  });
+});

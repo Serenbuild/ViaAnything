@@ -24,6 +24,7 @@ function fixture() {
   assert.equal(packed.status,0,packed.stderr);
 
   stub(bin,"uname",'if [ "$1" = -s ]; then echo Darwin; else echo arm64; fi');
+  stub(bin,"sw_vers",'echo 14.0');
   stub(bin,"xcrun",[
     'if [ "$1" = --find ]; then echo /usr/bin/swiftc; exit 0; fi',
     'if [ "$1" = lipo ]; then exit 0; fi',

@@ -7,6 +7,8 @@ APP="$HOME/Applications/ViaAnything.app"
 STATE="$HOME/Library/Application Support/ViaAnything/installer"
 CACHE="$HOME/Library/Caches/ViaAnything/installer"
 NODE_HOME="$STATE/node22"
+# Same as minimumSystemVersion in src-tauri/tauri.conf.json (docs/adr/0002-minimum-macos-14.md).
+MIN_MACOS=14
 MODE=help; JSON=0; YES=0; NO_LAUNCH=0; INTEL=0; REF=main; REF_SET=0
 TEMP=""; STAGE=""
 log() { printf '[ViaAnything] %s\n' "$*" >&2; }
@@ -28,7 +30,7 @@ ViaAnything macOS installer / macOS 安装助手
   --help              Display this help
 Agent flow: --check --json; --plan; --install --yes --no-launch
 Exit 20: user must finish Apple's native Xcode CLT dialog or quit running APP; retry.
-Exit 21: unsupported OS/CPU; 22: consent; 23: download; 24: build; 25: install.
+Exit 21: unsupported macOS version or CPU; 22: consent; 23: download; 24: build; 25: install.
 Location: ~/Applications/ViaAnything.app
 HELP
 }
@@ -55,6 +57,12 @@ done
   error 2 INVALID_REF "Unsafe or invalid GitHub ref"
 if [[ "$INTEL" == 1 && "$REF_SET" == 0 ]]; then REF=main; fi
 OS="$(uname -s)"; ARCH="$(uname -m)"
+MACOS=""; macos_ok=0
+if [[ "$OS" == Darwin ]]; then
+  MACOS="$(sw_vers -productVersion 2>/dev/null || :)"
+  [[ "$MACOS" =~ ^[0-9]+(\.[0-9]+)*$ ]] || MACOS=""
+  if [[ -n "$MACOS" ]] && (( ${MACOS%%.*} >= MIN_MACOS )); then macos_ok=1; fi
+fi
 if [[ -x "$NODE_HOME/bin/node" ]]; then export PATH="$NODE_HOME/bin:$PATH"; fi
 if [[ -f "$HOME/.cargo/env" ]]; then
   source "$HOME/.cargo/env"
@@ -73,8 +81,8 @@ rust_ready() {
 }
 swift_ready() { command -v xcrun >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1; }
 supported=0
-[[ "$OS" == Darwin && "$ARCH" == arm64 ]] && supported=1 || :
-[[ "$OS" == Darwin && "$ARCH" == x86_64 && "$INTEL" == 1 ]] && supported=1 || :
+[[ "$macos_ok" == 1 && "$ARCH" == arm64 ]] && supported=1 || :
+[[ "$macos_ok" == 1 && "$ARCH" == x86_64 && "$INTEL" == 1 ]] && supported=1 || :
 swift_ok=0; swift_ready && swift_ok=1 || :
 node_ok=0; node_ready && node_ok=1 || :
 rust_ok=0; rust_ready && rust_ok=1 || :
@@ -82,22 +90,24 @@ app_ok=0; [[ -d "$APP/Contents" ]] && app_ok=1 || :
 bool() { [[ "$1" == 1 ]] && printf true || printf false; }
 if [[ "$MODE" == check ]]; then
   if [[ "$JSON" == 1 ]]; then
-    printf '{"schemaVersion":1,"platform":"%s","architecture":"%s","supported":%s,"xcodeToolsReady":%s,"nodeReady":%s,"rustReady":%s,"appInstalled":%s,"needsUserAction":%s}\n' \
-      "$OS" "$ARCH" "$(bool "$supported")" "$(bool "$swift_ok")" \
+    printf '{"schemaVersion":1,"platform":"%s","macosVersion":"%s","architecture":"%s","supported":%s,"xcodeToolsReady":%s,"nodeReady":%s,"rustReady":%s,"appInstalled":%s,"needsUserAction":%s}\n' \
+      "$OS" "$MACOS" "$ARCH" "$(bool "$supported")" "$(bool "$swift_ok")" \
       "$(bool "$node_ok")" "$(bool "$rust_ok")" "$(bool "$app_ok")" \
       "$(bool "$((supported && !swift_ok))")"
   else
-    log "OS=$OS/$ARCH supported=$supported swift=$swift_ok node=$node_ok rust=$rust_ok app=$app_ok"
+    log "OS=$OS $MACOS/$ARCH supported=$supported swift=$swift_ok node=$node_ok rust=$rust_ok app=$app_ok"
   fi
   exit 0
 fi
 if [[ "$MODE" == plan ]]; then
-  log "PLAN: check Apple CPU and Swift/Xcode CLT; missing CLT requires user dialog."
+  log "PLAN: check macOS $MIN_MACOS+, Apple CPU and Swift/Xcode CLT; missing CLT requires user dialog."
   log "PLAN: install Node 22 with nodejs.org SHA256 and Rust stable via rustup if missing."
   log "PLAN: resolve official GitHub $REF to immutable SHA; download source; compile Tauri."
   log "PLAN: verify arm64/x86_64 Mach-O, back up prior APP, install to ~/Applications."
   exit 0
 fi
+[[ "$OS" != Darwin || "$macos_ok" == 1 ]] || error 21 UNSUPPORTED_PLATFORM \
+  "ViaAnything needs macOS $MIN_MACOS or later; this Mac has ${MACOS:-an unknown version}. Update macOS first."
 [[ "$supported" == 1 ]] || error 21 UNSUPPORTED_PLATFORM \
   "Stable installer supports macOS arm64; Intel needs --intel-preview; Windows is separate."
 [[ "$INTEL" != 1 ]] || log "WARNING: Intel preview is unverified on real Intel devices."

@@ -3,7 +3,7 @@
 [![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
-![macOS 12+](https://img.shields.io/badge/macOS-12%2B-30383c?style=flat&logo=apple&logoColor=white)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-30383c?style=flat&logo=apple&logoColor=white)
 ![Apple Silicon | Intel](https://img.shields.io/badge/arch-Apple_Silicon_%7C_Intel-456a76?style=flat)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat&logo=tauri&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-087ea4?style=flat&logo=react&logoColor=white)
@@ -75,7 +75,7 @@ INSTALLER="$(mktemp "${TMPDIR:-/tmp}/viaanything-installer.XXXXXXXX")" && curl -
 
 ### macOS Apple Silicon
 
-要求 macOS 12+、Node.js 22+、Rust stable、Xcode Command Line Tools。仅在尚未安装时执行：
+要求 macOS 14+、Node.js 22+、Rust stable、Xcode Command Line Tools。仅在尚未安装时执行：
 
 ```bash
 xcode-select --install

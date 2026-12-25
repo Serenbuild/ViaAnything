@@ -1,6 +1,6 @@
 # ViaAnything — unsigned macOS developer preview / 未签名开发预览
 
-**Scope / 适用范围:** macOS 12+ **Apple Silicon (M1/M2/M3/M4/M5, arm64)**, developer preview.
+**Scope / 适用范围:** macOS 14+ **Apple Silicon (M1/M2/M3/M4/M5, arm64)**, developer preview.
 **This build is unsigned and not notarized by Apple. It is not a stable release.**
 **本构建未经 Apple Developer ID 签名和公证，不是面向普通用户的正式稳定版。**
 
@@ -28,7 +28,7 @@
 
 ## 验收（需要真实 Mac）
 
-- 在 **Apple Silicon macOS 12+** 验证启动、设置保存与重启持久化。
+- 在 **Apple Silicon macOS 14+** 验证启动、设置保存与重启持久化。
 - 启动本机代理客户端，确认本地监听端口可用；在 ViaAnything 新增代理。
 - 用可控的目标应用验证启动方式与实际网络出口。**端口可达或 App 成功启动并不代表所有流量走代理。**
 - 回报 macOS 版本、芯片类型、应用版本、构建 SHA、复现操作和脱敏日志；不要上传密钥、Cookie、私人代理链接或敏感配置。
