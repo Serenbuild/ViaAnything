@@ -18,6 +18,7 @@ export const ERROR_MESSAGES = {
   lastProfile: "error.lastProfile",
   launchRefused: "error.launchRefused",
   launchTimeout: "error.launchTimeout",
+  linkNotOpened: "error.linkNotOpened",
   migrationFailed: "error.migrationFailed",
   pathUnsupported: "error.pathUnsupported",
   platformUnsupported: "error.platformUnsupported",

@@ -22,6 +22,7 @@ pub enum ErrorCode {
     LastProfile,
     LaunchRefused,
     LaunchTimeout,
+    LinkNotOpened,
     MigrationFailed,
     PathUnsupported,
     #[cfg_attr(target_os = "macos", allow(dead_code))]

@@ -32,15 +32,3 @@ export interface ProxyCheck {
 }
 
 export interface LaunchResult { pid: number }
-
-export const MODE_LABELS: Record<LaunchMode, string> = {
-  environment: "Environment",
-  chromium: "Chromium flags",
-  combined: "Combined",
-};
-
-export const MODE_DESCRIPTIONS: Record<LaunchMode, string> = {
-  environment: "For apps that honor HTTP(S)_PROXY or ALL_PROXY.",
-  chromium: "For Chromium / Electron apps that accept --proxy-server.",
-  combined: "Pass both. Useful for mixed network stacks, not a routing guarantee.",
-};

@@ -9,7 +9,7 @@ CACHE="$HOME/Library/Caches/ViaAnything/installer"
 NODE_HOME="$STATE/node22"
 # Same as minimumSystemVersion in src-tauri/tauri.conf.json (docs/adr/0002-minimum-macos-14.md).
 MIN_MACOS=14
-MODE=help; JSON=0; YES=0; NO_LAUNCH=0; INTEL=0; REF=main; REF_SET=0
+MODE=help; JSON=0; YES=0; NO_LAUNCH=0; INTEL=0; REF=main
 TEMP=""; STAGE=""
 log() { printf '[ViaAnything] %s\n' "$*" >&2; }
 error() { local c="$1" k="$2"; shift 2; log "ERROR[$k]: $*"; exit "$c"; }
@@ -46,7 +46,7 @@ while (( $# )); do
     --intel-preview) INTEL=1;;
     --ref)
       (( $# >= 2 )) || error 2 INVALID_ARGUMENT "--ref requires a value"
-      REF="$2"; REF_SET=1; shift;;
+      REF="$2"; shift;;
     *) error 2 INVALID_ARGUMENT "Unknown option: $1";;
   esac
   shift
@@ -55,7 +55,6 @@ done
 [[ "$JSON" == 0 || "$MODE" == check ]] || error 2 INVALID_ARGUMENT "--json needs --check"
 [[ "$REF" =~ ^[a-zA-Z0-9._/-]+$ && "$REF" != *..* && "$REF" != /* && "$REF" != -* ]] ||
   error 2 INVALID_REF "Unsafe or invalid GitHub ref"
-if [[ "$INTEL" == 1 && "$REF_SET" == 0 ]]; then REF=main; fi
 OS="$(uname -s)"; ARCH="$(uname -m)"
 MACOS=""; macos_ok=0
 if [[ "$OS" == Darwin ]]; then
@@ -78,6 +77,12 @@ node_ready() {
 rust_ready() {
   command -v cargo >/dev/null 2>&1 && command -v rustc >/dev/null 2>&1 &&
     cargo --version >/dev/null 2>&1 && rustc --version >/dev/null 2>&1
+}
+require_app_closed() {
+  command -v pgrep >/dev/null 2>&1 || return 0
+  if pgrep -x ViaAnything >/dev/null 2>&1 || pgrep -x viaanything >/dev/null 2>&1; then
+    error 20 APP_IS_RUNNING "Quit the running application; rerun to replace it"
+  fi
 }
 swift_ready() { command -v xcrun >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1; }
 supported=0
@@ -125,6 +130,7 @@ fi
 for tool in curl tar shasum ditto; do
   command -v "$tool" >/dev/null 2>&1 || error 23 MISSING_SYSTEM_TOOL "Missing $tool"
 done
+require_app_closed # Before the long part, so that nobody waits for a build that cannot be installed.
 mkdir -p "$STATE" "$CACHE" "$HOME/Applications"
 TEMP="$(mktemp -d "${TMPDIR:-/tmp}/viaanything.XXXXXXXX")"
 LOGFILE="$STATE/installer-last.log"
@@ -211,11 +217,7 @@ for binary in "$app_bin" "$helper"; do
   xcrun lipo "$binary" -verify_arch "$ARCH" ||
     error 24 WRONG_ARCH "Invalid native architecture: $binary"
 done
-if command -v pgrep >/dev/null 2>&1; then
-  if pgrep -x ViaAnything >/dev/null 2>&1 || pgrep -x viaanything >/dev/null 2>&1; then
-    error 20 APP_IS_RUNNING "Quit the running application; rerun to replace it"
-  fi
-fi
+require_app_closed # It may have been opened during the build.
 [[ ! -L "$APP" ]] || error 25 UNSAFE_APP_DESTINATION "Cannot overwrite symlink at APP destination"
 STAGE="$(mktemp -d "$HOME/Applications/.viaanything-new.XXXXXX")"
 ditto "$bundle" "$STAGE/ViaAnything.app" ||
@@ -230,6 +232,12 @@ if ! mv "$STAGE/ViaAnything.app" "$APP"; then
   error 25 INSTALL_FAILED "Failed app installation; old version restored where possible"
 fi
 printf 'commit=%s\nref=%s\narch=%s\napp=%s\n' "$commit" "$REF" "$ARCH" "$APP" > "$STATE/install-receipt.txt"
+# Each version is built in its own folder of several GB; only the installed one is worth keeping.
+for old in "$CACHE"/build/*; do
+  if [[ -d "$old" && ! -L "$old" && "${old##*/}" =~ ^[0-9a-f]{40}$ && "${old##*/}" != "$commit" ]]; then
+    rm -rf -- "$old" || log "NOTE: could not remove the old build folder $old"
+  fi
+done
 log "SUCCESS[INSTALLED]: $APP"
 log "Source SHA: $commit"
 if [[ -n "$backup" ]]; then log "Previous app backup: $backup"; fi

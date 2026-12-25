@@ -65,15 +65,21 @@ struct HelperRequest<'a> {
     arguments: Vec<String>,
 }
 
+/// The source folder of a debug build. A release never runs a program from outside its own bundle.
 #[cfg(target_os = "macos")]
-fn resolve_helper(app: &AppHandle) -> Result<PathBuf, AppError> {
-    let packaged = app.path().resource_dir().map_err(|e| ErrorCode::HelperFailed.with(e))?
-        .join("bin/viaanything-macos-helper");
-    if packaged.is_file() { return Ok(packaged); }
-    let development = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("bin/viaanything-macos-helper");
-    if development.is_file() { return Ok(development); }
-    Err(ErrorCode::HelperFailed.with("viaanything-macos-helper not found"))
+fn source_folder() -> Option<&'static Path> {
+    #[cfg(debug_assertions)]
+    return Some(Path::new(env!("CARGO_MANIFEST_DIR")));
+    #[cfg(not(debug_assertions))]
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn find_helper(resources: &Path, source: Option<&Path>) -> Result<PathBuf, AppError> {
+    [Some(resources), source].into_iter().flatten()
+        .map(|folder| folder.join("bin/viaanything-macos-helper"))
+        .find(|helper| helper.is_file())
+        .ok_or_else(|| ErrorCode::HelperFailed.with("viaanything-macos-helper not found"))
 }
 
 pub fn launch(app: &AppHandle, entry: &AppEntry, profile: &ProxyProfile) -> Result<LaunchResult, AppError> {
@@ -91,7 +97,8 @@ pub fn launch(app: &AppHandle, entry: &AppEntry, profile: &ProxyProfile) -> Resu
     }
     #[cfg(target_os = "macos")]
     {
-        let helper = resolve_helper(app)?;
+        let resources = app.path().resource_dir().map_err(|e| ErrorCode::HelperFailed.with(e))?;
+        let helper = find_helper(&resources, source_folder())?;
         let request = HelperRequest {
             path: path.to_str().ok_or(ErrorCode::PathUnsupported)?,
             environment: plan.environment,
@@ -119,6 +126,24 @@ mod tests {
             assert_eq!(read_reply(success, stdout.as_bytes()), Err(expected));
         }
         assert_eq!(read_reply(false, b"").unwrap_err().code, ErrorCode::HelperFailed);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_bundled_helper_comes_first_and_only_debug_builds_have_a_second_place() {
+        let root = std::env::temp_dir().join(format!("viaanything-find-helper-{}", std::process::id()));
+        let [bundle, source] = ["bundle", "source"].map(|name| root.join(name));
+        let helper = |folder: &Path| folder.join("bin/viaanything-macos-helper");
+        for folder in [&bundle, &source] {
+            std::fs::create_dir_all(folder.join("bin")).unwrap();
+            std::fs::write(helper(folder), "").unwrap();
+        }
+        assert_eq!(find_helper(&bundle, Some(&source)), Ok(helper(&bundle)));
+        std::fs::remove_file(helper(&bundle)).unwrap();
+        assert_eq!(find_helper(&bundle, Some(&source)), Ok(helper(&source)));
+        assert_eq!(find_helper(&bundle, None).unwrap_err().code, ErrorCode::HelperFailed);
+        assert_eq!(source_folder().is_some(), cfg!(debug_assertions));
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// A stand-in for the helper.

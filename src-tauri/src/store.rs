@@ -1,4 +1,11 @@
-use std::{fs, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    fs::{self, File, TryLockError},
+    io::{self, Write},
+    path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
+    thread::sleep,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +14,9 @@ use crate::{error::{AppError, ErrorCode}, model::AppState};
 /// Bundle identifier used before the rename; its settings are copied once, never changed.
 const LEGACY_IDENTIFIER: &str = "dev.serenbuild.launchanything";
 
+/// Another copy of the app holds the lock for one save only. Waiting blocks the window, so not for long.
+const LOCK_LIMIT: Duration = Duration::from_secs(3);
+
 fn migrate_legacy_settings(config_dir: &Path) -> Result<(), AppError> {
     let target = config_dir.join("state.json");
     let Some(root) = config_dir.parent() else { return Ok(()) };
@@ -14,11 +24,45 @@ fn migrate_legacy_settings(config_dir: &Path) -> Result<(), AppError> {
     if target.exists() || !source.is_file() {
         return Ok(());
     }
-    let fail = |e: std::io::Error| ErrorCode::MigrationFailed.with(e).at(config_dir);
-    fs::create_dir_all(config_dir).map_err(fail)?;
-    let temp = config_dir.join("state.json.tmp");
-    fs::copy(&source, &temp).map_err(fail)?;
-    fs::rename(&temp, &target).map_err(fail)
+    let copy = || {
+        fs::create_dir_all(config_dir)?;
+        replace(&target, &fs::read(&source)?)
+    };
+    copy().map_err(|e: io::Error| ErrorCode::MigrationFailed.with(e).at(config_dir))
+}
+
+/// Puts complete, flushed content in place of the file, or leaves the file as it is.
+fn replace(target: &Path, content: &[u8]) -> io::Result<()> {
+    let temp = temporary(target);
+    let write = || {
+        let mut file = File::create(&temp)?;
+        file.write_all(content)?;
+        file.sync_all()?;
+        fs::rename(&temp, target)
+    };
+    let result = write();
+    if result.is_err() { let _ = fs::remove_file(&temp); }
+    result
+}
+
+/// Has the process ID in its name, so that two copies of the app never write to the same one.
+fn temporary(target: &Path) -> PathBuf {
+    target.with_extension(format!("{}.tmp", std::process::id()))
+}
+
+/// Keeps other copies of the app from saving until the returned file is dropped.
+fn lock_file(path: &Path, limit: Duration) -> io::Result<File> {
+    let file = File::options().create(true).truncate(false).write(true).open(path)?;
+    let started = Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if started.elapsed() < limit => sleep(Duration::from_millis(10)),
+            // Some network folders have no locks. Saving there is no worse than without this one.
+            Err(TryLockError::Error(e)) if e.kind() == io::ErrorKind::Unsupported => return Ok(file),
+            Err(e) => return Err(e.into()),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -28,19 +72,23 @@ struct SchemaVersion { schema_version: u32 }
 /// Reads the settings, or the defaults when none were saved yet. Never writes to an existing file.
 fn load(config_dir: &Path) -> Result<AppState, AppError> {
     migrate_legacy_settings(config_dir)?;
-    let path = config_dir.join("state.json");
+    Ok(read(&config_dir.join("state.json"))?.unwrap_or_default())
+}
+
+/// `None` when there is no file.
+fn read(path: &Path) -> Result<Option<AppState>, AppError> {
     if !path.exists() {
-        return Ok(AppState::default());
+        return Ok(None);
     }
-    let raw = fs::read(&path).map_err(|e| ErrorCode::SettingsUnreadable.with(e).at(&path))?;
-    let damaged = |e: serde_json::Error| ErrorCode::SettingsDamaged.with(e).at(&path);
+    let raw = fs::read(path).map_err(|e| ErrorCode::SettingsUnreadable.with(e).at(path))?;
+    let damaged = |e: serde_json::Error| ErrorCode::SettingsDamaged.with(e).at(path);
     // The version first: a newer format may not fit the current structure at all.
     let version: SchemaVersion = serde_json::from_slice(&raw).map_err(damaged)?;
     if version.schema_version != 1 {
-        return Err(ErrorCode::SettingsUnsupported.with(format!("schemaVersion {}", version.schema_version)).at(&path));
+        return Err(ErrorCode::SettingsUnsupported.with(format!("schemaVersion {}", version.schema_version)).at(path));
     }
-    let loaded = serde_json::from_slice(&raw).map_err(damaged)?;
-    Ok(loaded)
+    let loaded: AppState = serde_json::from_slice(&raw).map_err(damaged)?;
+    Ok(Some(loaded.with_unique_ids()))
 }
 
 #[derive(Debug, Serialize)]
@@ -81,8 +129,12 @@ impl AppStore {
         guard.clone()
     }
 
+    /// Applies the change to what is on disk now, which another copy of the app may have changed.
     pub fn update(&self, edit: impl FnOnce(&mut AppState) -> Result<(), AppError>) -> Result<AppState, AppError> {
         let mut guard = self.lock()?;
+        let known = guard.clone()?;
+        let _alone = self.exclude_others()?;
+        *guard = read(&self.file()).map(|saved| saved.unwrap_or(known));
         let mut next = guard.clone()?;
         edit(&mut next)?;
         self.write(&next)?;
@@ -96,6 +148,11 @@ impl AppStore {
         if guard.is_ok() {
             return Err(ErrorCode::SettingsHealthy.into());
         }
+        let _alone = self.exclude_others()?;
+        // Repaired since, by hand or by another copy of the app.
+        if let Ok(Some(_)) = read(&self.file()) {
+            return Err(ErrorCode::SettingsHealthy.into());
+        }
         let backup = self.back_up().map_err(|e| ErrorCode::SettingsNotBackedUp.with(e).at(&self.file()))?;
         let state = AppState::default();
         self.write(&state)?;
@@ -107,7 +164,17 @@ impl AppStore {
         self.config_dir.join("state.json")
     }
 
-    fn back_up(&self) -> std::io::Result<Option<PathBuf>> {
+    fn not_saved(&self, error: io::Error) -> AppError {
+        ErrorCode::SettingsNotSaved.with(error).at(&self.file())
+    }
+
+    fn exclude_others(&self) -> Result<File, AppError> {
+        fs::create_dir_all(&self.config_dir)
+            .and_then(|()| lock_file(&self.config_dir.join("state.lock"), LOCK_LIMIT))
+            .map_err(|e| self.not_saved(e))
+    }
+
+    fn back_up(&self) -> io::Result<Option<PathBuf>> {
         let path = self.file();
         if !path.exists() {
             return Ok(None);
@@ -124,11 +191,7 @@ impl AppStore {
 
     fn write(&self, state: &AppState) -> Result<(), AppError> {
         let bytes = serde_json::to_vec_pretty(state).map_err(|e| ErrorCode::Internal.with(e))?;
-        let fail = |e: std::io::Error| ErrorCode::SettingsNotSaved.with(e).at(&self.file());
-        fs::create_dir_all(&self.config_dir).map_err(fail)?;
-        let temp = self.config_dir.join("state.json.tmp");
-        fs::write(&temp, &bytes).map_err(fail)?;
-        fs::rename(&temp, self.file()).map_err(fail)
+        replace(&self.file(), &bytes).map_err(|e| self.not_saved(e))
     }
 }
 
@@ -276,6 +339,120 @@ mod tests {
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 
+    const DUPLICATES: &str = r#"{"schemaVersion":1,"profiles":[
+        {"id":"p","name":"First","scheme":"http","host":"127.0.0.1","port":1},
+        {"id":"p","name":"Second","scheme":"http","host":"127.0.0.1","port":2},
+        {"id":"q","name":"Third","scheme":"http","host":"127.0.0.1","port":3}],
+      "apps":[
+        {"id":"a","name":"One","appPath":"/Applications/One.app","profileId":"p","mode":"environment"},
+        {"id":"a","name":"Two","appPath":"/Applications/Two.app","profileId":"q","mode":"environment"}]}"#;
+
+    fn ports(state: &AppState) -> Vec<u16> {
+        state.profiles.iter().map(|profile| profile.port).collect()
+    }
+
+    #[test]
+    fn duplicated_ids_are_separated_without_losing_or_guessing_anything() {
+        let dir = config_root("duplicates").join("app");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("state.json"), DUPLICATES).unwrap();
+        let store = AppStore::open(dir.clone());
+
+        let state = store.load().unwrap();
+
+        assert_eq!(ports(&state), [1, 2, 3]);
+        assert_ne!(state.profiles[0].id, state.profiles[1].id);
+        assert_eq!(state.profiles[2].id, "q");
+        assert_ne!(state.apps[0].id, state.apps[1].id);
+        // Either "p" could have been meant, so the first application has to be given a proxy again.
+        assert!(state.profiles.iter().all(|profile| profile.id != state.apps[0].profile_id));
+        assert_eq!(state.apps[1].profile_id, "q");
+        assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), DUPLICATES);
+
+        let first = state.profiles[0].id.clone();
+        let next = store.update(|state| { state.profiles.retain(|profile| profile.id != first); Ok(()) }).unwrap();
+        assert_eq!(ports(&next), [2, 3]);
+        let reopened = AppStore::open(dir.clone()).snapshot().unwrap();
+        assert_eq!(reopened.profiles[0].id, state.profiles[1].id);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn copies_of_the_app_keep_each_others_changes() {
+        let dir = config_root("shared").join("app");
+        let add = |store: &AppStore, id: String| store.update(|state| {
+            state.profiles.push(crate::model::ProxyProfile { id, ..state.profiles[0].clone() });
+            Ok(())
+        }).unwrap();
+        let stores = [AppStore::open(dir.clone()), AppStore::open(dir.clone())];
+
+        std::thread::scope(|scope| for (number, store) in stores.iter().enumerate() {
+            scope.spawn(move || for round in 0..10 { add(store, format!("{number}-{round}")); });
+        });
+
+        assert_eq!(AppStore::open(dir.clone()).snapshot().unwrap().profiles.len(), 21);
+        // A change also shows what the other copy has saved since.
+        assert_eq!(add(&stores[0], "last".into()).profiles.len(), 22);
+        assert_eq!(add(&stores[1], "very last".into()).profiles.len(), 23);
+        assert!(files(&dir).iter().all(|name| !name.ends_with(".tmp")));
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_refused_change_still_picks_up_what_another_copy_saved() {
+        let dir = config_root("refused").join("app");
+        let [ours, theirs] = [AppStore::open(dir.clone()), AppStore::open(dir.clone())];
+        theirs.update(|state| { state.profiles[0].port = 1080; Ok(()) }).unwrap();
+
+        assert!(ours.update(|_| Err(ErrorCode::LastProfile.into())).is_err());
+
+        assert_eq!(ports(&ours.load().unwrap()), [1080]);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_damaged_while_the_app_runs_is_not_replaced() {
+        let dir = config_root("damaged-later").join("app");
+        let store = AppStore::open(dir.clone());
+        store.update(|_| Ok(())).unwrap();
+        fs::write(dir.join("state.json"), DAMAGED).unwrap();
+
+        assert_eq!(store.update(|_| Ok(())).unwrap_err().code, ErrorCode::SettingsDamaged);
+
+        assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), DAMAGED);
+        assert_eq!(store.load().unwrap_err().code, ErrorCode::SettingsDamaged);
+        assert_eq!(fs::read_to_string(store.reset().unwrap().backup.unwrap()).unwrap(), DAMAGED);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_deleted_while_the_app_runs_is_saved_again() {
+        let dir = config_root("deleted").join("app");
+        let store = AppStore::open(dir.clone());
+        store.update(|state| { state.profiles[0].port = 1080; Ok(()) }).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+
+        store.update(|_| Ok(())).unwrap();
+
+        assert_eq!(ports(&AppStore::open(dir.clone()).snapshot().unwrap()), [1080]);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn reset_leaves_a_file_alone_that_was_repaired_meanwhile() {
+        let dir = config_root("repaired-reset").join("app");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("state.json"), DAMAGED).unwrap();
+        let store = AppStore::open(dir.clone());
+        fs::write(dir.join("state.json"), REPAIRED).unwrap();
+
+        assert_eq!(store.reset().unwrap_err().code, ErrorCode::SettingsHealthy);
+
+        assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), REPAIRED);
+        assert!(store.load().unwrap().profiles.is_empty());
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn a_failed_migration_is_reported_instead_of_stopping_the_app() {
         let root = config_root("blocked");
@@ -295,12 +472,23 @@ mod tests {
     }
 
     #[test]
+    fn a_lock_that_is_never_released_does_not_block_the_window_for_ever() {
+        let path = config_root("locked").join("state.lock");
+        let limit = Duration::from_millis(50);
+        let held = lock_file(&path, limit).unwrap();
+        assert_eq!(lock_file(&path, limit).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        drop(held);
+        assert!(lock_file(&path, limit).is_ok());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn a_failed_save_is_reported_and_keeps_the_previous_state() {
         let dir = config_root("unwritable").join("app");
         fs::create_dir_all(&dir).unwrap();
         let store = AppStore::open(dir.clone());
         // A directory in place of the temporary file blocks the write.
-        fs::create_dir(dir.join("state.json.tmp")).unwrap();
+        fs::create_dir(temporary(&dir.join("state.json"))).unwrap();
 
         let result = store.update(|state| { state.profiles.clear(); Ok(()) });
 

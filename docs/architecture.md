@@ -25,6 +25,8 @@ flowchart LR
 | Browser/WebView → native | Explicit, small Tauri command list; no shell plugin or arbitrary filesystem API. |
 | Editable config → OS process | Validate absolute `.app` path, canonicalize, serialize JSON; no shell expansions. |
 | App starts → routing claims | Report PID and launch confirmation only. Do not claim proxy enforcement. |
+| Release bundle → launch helper | Only the helper inside the bundle is run. Debug builds may also use the source folder. |
+| Frontend → browser | One command opens the project page. Its address is a constant in Rust. |
 | Frontend → persisted file | Rust owns the state lock, schema version and atomic replacement. |
 | Proxy connectivity → routing | Reachability is TCP-only. App may still bypass the endpoint. |
 
@@ -46,4 +48,6 @@ macOS 14 or later, because the interface runs in the WebKit that ships with macO
 
 ### Data file
 
-`app.path().app_config_dir()/state.json`, platform-selected user app config directory. No secrets are stored. A file that is damaged or has an unknown schema version is left untouched: the window opens with the error, all writes are refused, and the user can retry after a repair or run `reset_settings`, which copies the file to `state.damaged-<unix time>.json` before writing the defaults (SDD-021). All writes are synchronized behind a process-local mutex.
+`app.path().app_config_dir()/state.json`, platform-selected user app config directory. No secrets are stored. A file that is damaged or has an unknown schema version is left untouched: the window opens with the error, all writes are refused, and the user can retry after a repair or run `reset_settings`, which copies the file to `state.damaged-<unix time>.json` before writing the defaults (SDD-021). Duplicated IDs are separated after loading; an application that pointed to one of them has to be given a proxy again before it can be launched (SDD-026).
+
+Every change is applied to the file as it is at that moment, under a lock on `state.lock` that all running copies of the app share. The new content is flushed to a temporary file and then moved into place.

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast, Toaster } from "sonner";
 import App from "./App";
 import { I18nProvider } from "./lib/i18n";
 import type { AppState, ProxyProfile } from "./lib/models";
+import { version } from "../package.json";
 import { ThemeProvider } from "./lib/theme";
 
 const saved: AppState = {
@@ -41,6 +42,8 @@ beforeEach(() => {
   replies = {};
   backend.mockClear();
   localStorage.setItem("viaanything.locale", "en");
+  // Radix measures radio buttons; jsdom has no layout.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("isTauri", true);
   vi.stubGlobal("__TAURI_INTERNALS__", { invoke: backend, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } } });
   // What tauri-plugin-dialog does to every page: a Promise is always truthy.
@@ -217,6 +220,103 @@ describe("port tests and launches in progress", () => {
     expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
     replyTo.a.reject({ code: "alreadyRunning", detail: null });
     await waitFor(() => expect(buttons().map((button) => button.disabled)).toEqual([false, true]));
+  });
+});
+
+describe("keyboard shortcuts", () => {
+  const nav = (name: string) => userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+  async function mountReady() {
+    mount();
+    await screen.findByText("Chrome");
+  }
+
+  it("moves to the search box from every page", async () => {
+    await mountReady();
+    for (const page of ["About & safety", "Proxy profiles", "Applications"]) {
+      await nav(page);
+      await userEvent.keyboard("{Meta>}k{/Meta}");
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Applications.");
+      expect(document.activeElement).toBe(screen.getByLabelText("Search..."));
+    }
+  });
+
+  it("keeps an open form as it is", async () => {
+    await mountReady();
+    await userEvent.click(screen.getByLabelText("Edit Chrome"));
+    const name = within(await screen.findByRole("dialog")).getByLabelText<HTMLInputElement>("DISPLAY NAME");
+    await userEvent.type(name, " Beta");
+    // Not userEvent: it would also type the letters, which no browser does.
+    for (const key of ["n", "k"]) fireEvent.keyDown(name, { key, metaKey: true });
+    expect(name.value).toBe("Chrome Beta");
+    expect(document.activeElement).toBe(name);
+  });
+
+  it("opens a new form", async () => {
+    await mountReady();
+    await userEvent.keyboard("{Meta>}n{/Meta}");
+    expect(within(await screen.findByRole("dialog")).getByLabelText<HTMLInputElement>("DISPLAY NAME").value).toBe("");
+  });
+
+  it("does not put a form on top of a question", async () => {
+    await mountReady();
+    await userEvent.click(screen.getByLabelText("Remove Chrome"));
+    await screen.findByRole("alertdialog");
+    await userEvent.keyboard("{Meta>}n{/Meta}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each(["{Control>}n{/Control}", "{Control>}{Meta>}n{/Meta}{/Control}", "{Meta>}{Shift>}n{/Shift}{/Meta}"])("leaves %s to macOS", async (keys) => {
+    await mountReady();
+    await userEvent.keyboard(keys);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does nothing while the settings are not loaded", async () => {
+    loadFailure = DAMAGED;
+    mount();
+    await screen.findByRole("alert");
+    await userEvent.keyboard("{Meta>}n{/Meta}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("settings changed by another copy of the app", () => {
+  it("offers a recovery when the file was damaged meanwhile", async () => {
+    mount();
+    await userEvent.click(await screen.findByLabelText("Remove Chrome"));
+    replies.delete_app = () => { loadFailure = DAMAGED; throw DAMAGED; };
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("The settings file is damaged");
+    expect(screen.getByRole("button", { name: "Back up and reset" })).toBeTruthy();
+  });
+
+  it("shows the current list after a refused change", async () => {
+    mount();
+    await screen.findByText("Chrome");
+    await openProxies();
+    replies.delete_profile = () => { state = { ...state, profiles: state.profiles.slice(0, 1) }; throw { code: "lastProfile", detail: null }; };
+    await userEvent.click(screen.getByLabelText("Delete Spare"));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("Spare")).toBeNull());
+  });
+});
+
+describe("about this version", () => {
+  it("shows the version of the build", async () => {
+    mount();
+    expect(await screen.findByText(`v${version}`)).toBeTruthy();
+  });
+
+  it("opens the project page through the app, and gives the address when that fails", async () => {
+    mount();
+    await userEvent.click(await screen.findByText("About & safety"));
+    const link = screen.getByRole("button", { name: "View on GitHub" });
+    await userEvent.click(link);
+    expect(sent("open_project_page")).toHaveLength(1);
+    replies.open_project_page = () => { throw { code: "linkNotOpened", detail: "https://github.com/Serenbuild/ViaAnything" }; };
+    await userEvent.click(link);
+    expect(await screen.findByText(/browser could not be opened/)).toBeTruthy();
+    expect(screen.getByText(/https:\/\/github.com\/Serenbuild\/ViaAnything/)).toBeTruthy();
   });
 });
 

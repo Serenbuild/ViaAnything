@@ -27,6 +27,7 @@ pub fn run() {
             commands::delete_app,
             commands::test_proxy,
             commands::launch_app,
+            commands::open_project_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ViaAnything");

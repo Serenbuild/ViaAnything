@@ -27,7 +27,8 @@ export function AppEditor({ open, initial, profiles, onOpenChange, onSave }: Pro
   const { t } = useI18n();
   const [form, setForm] = useState<AppEntry>(() => blank(profiles));
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) setForm(initial ? structuredClone(initial) : blank(profiles)); }, [open, initial, profiles]);
+  // Not when `profiles` changes: that would discard what was typed.
+  useEffect(() => { if (open) setForm(initial ? structuredClone(initial) : blank(profiles)); }, [open, initial]);
   async function browse() {
     try {
       const selected = await selectFile(applicationPickerOptions(t("appForm.browse")));

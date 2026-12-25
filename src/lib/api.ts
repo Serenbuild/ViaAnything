@@ -9,5 +9,6 @@ export const api = {
   saveApp: (entry: AppEntry) => invokeNative<AppState>("save_app", { entry }),
   deleteApp: (id: string) => invokeNative<AppState>("delete_app", { id }),
   testProxy: (profile: ProxyProfile) => invokeNative<ProxyCheck>("test_proxy", { profile }),
+  openProjectPage: () => invokeNative<void>("open_project_page"),
   launchApp: (id: string) => invokeNative<LaunchResult>("launch_app", { id }),
 };

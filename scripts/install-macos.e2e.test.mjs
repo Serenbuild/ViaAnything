@@ -7,10 +7,11 @@ import { join } from "node:path";
 
 const installer = new URL("./install-macos.sh", import.meta.url).pathname;
 const sha = "a".repeat(40);
+const {identifier} = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url),"utf8"));
 function stub(bin, name, body) {
   writeFileSync(join(bin,name), "#!/bin/sh\n" + body + "\n", {mode:0o755});
 }
-function fixture({locked=true}={}) {
+function fixture({locked=true,running=false}={}) {
   const root=mkdtempSync(join(tmpdir(),"la-source-install-"));
   const home=join(root,"home"), tmp=join(root,"tmp"), bin=join(root,"bin");
   const project=join(root,"fixture","source");
@@ -33,7 +34,7 @@ function fixture({locked=true}={}) {
   ].join("\n"));
   stub(bin,"cargo",'echo "cargo 1.90.0"');
   stub(bin,"rustc",'echo "rustc 1.90.0"');
-  stub(bin,"pgrep",'exit 1');
+  stub(bin,"pgrep",`exit ${running?0:1}`);
   stub(bin,"ditto",'mkdir -p "$2"\ncp -R "$1"/. "$2"/');
   stub(bin,"npm",[
     'echo "$1" >> "$TEST_NPM_LOG"',
@@ -66,9 +67,13 @@ describe("complete Agent bootstrap path without actual network/privilege changes
   it("installs and verifies APP, records immutable SHA, preserves settings and backs up on retry",()=>{
     const {root,home,npmLog,env}=fixture();
     try {
-      const settingsDir=join(home,"Library","Application Support","ViaAnything");
-      mkdirSync(settingsDir,{recursive:true});
-      writeFileSync(join(settingsDir,"settings.json"),'{"proxyPort":10808}');
+      const support=join(home,"Library","Application Support");
+      // Where the app keeps its settings: app_config_dir() of the bundle identifier.
+      const settings=join(support,identifier,"state.json");
+      mkdirSync(join(support,identifier),{recursive:true});
+      writeFileSync(settings,'{"schemaVersion":1,"profiles":[],"apps":[]}');
+      const builds=join(home,"Library","Caches","ViaAnything","installer","build");
+      for(const name of ["b".repeat(40),"notes"]) mkdirSync(join(builds,name),{recursive:true});
       const run=()=>spawnSync("bash",[installer,"--install","--yes","--no-launch"],{env,encoding:"utf8",timeout:20000});
       const first=run();
       assert.equal(first.status,0,first.stderr);
@@ -76,14 +81,27 @@ describe("complete Agent bootstrap path without actual network/privilege changes
       const apps=join(home,"Applications"),contents=join(apps,"ViaAnything.app","Contents");
       assert.equal(existsSync(join(contents,"MacOS","viaanything")),true);
       assert.equal(existsSync(join(contents,"Resources","bin","viaanything-macos-helper")),true);
-      const receipt=readFileSync(join(settingsDir,"installer","install-receipt.txt"),"utf8");
+      const receipt=readFileSync(join(support,"ViaAnything","installer","install-receipt.txt"),"utf8");
       assert.ok(receipt.includes("commit="+sha));
       assert.equal(readFileSync(npmLog,"utf8"),"ci\nrun\n");
+      // Only build folders of other versions are removed.
+      assert.deepEqual(readdirSync(builds).sort(),[sha,"notes"]);
       const second=run();
       assert.equal(second.status,0,second.stderr);
       assert.match(second.stderr,/Previous app backup/);
       assert.ok(readdirSync(apps).some(x=>x.startsWith("ViaAnything.backup.")&&x.endsWith(".app")));
-      assert.equal(readFileSync(join(settingsDir,"settings.json"),"utf8"),'{"proxyPort":10808}');
+      assert.equal(readFileSync(settings,"utf8"),'{"schemaVersion":1,"profiles":[],"apps":[]}');
+    } finally {rmSync(root,{recursive:true,force:true});}
+  });
+  it("asks to quit a running app before downloading or building anything",()=>{
+    const {root,home,npmLog,env}=fixture({running:true});
+    try {
+      const result=spawnSync("bash",[installer,"--install","--yes","--no-launch"],{env,encoding:"utf8",timeout:20000});
+      assert.equal(result.status,20,result.stderr);
+      assert.match(result.stderr,/APP_IS_RUNNING/);
+      assert.doesNotMatch(result.stderr,/Downloading/);
+      assert.equal(existsSync(npmLog),false);
+      assert.equal(existsSync(join(home,"Applications")),false);
     } finally {rmSync(root,{recursive:true,force:true});}
   });
   it("still installs a version without lock files, and says so",()=>{

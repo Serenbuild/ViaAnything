@@ -57,6 +57,23 @@ describe("bypass hosts field", () => {
   });
 });
 
+describe("port field", () => {
+  it("can be emptied and typed again", async () => {
+    const { onSave } = mount();
+    const port = screen.getByLabelText<HTMLInputElement>(/PORT/);
+    await userEvent.clear(port);
+    expect(port.value).toBe("");
+    await userEvent.click(screen.getByRole("button", { name: "Test port" }));
+    expect(await screen.findByText("Port must be between 1 and 65535.")).toBeTruthy();
+    expect(backend).not.toHaveBeenCalled();
+    await userEvent.type(port, "1080");
+    expect(port.value).toBe("1080");
+    await userEvent.click(screen.getByRole("button", { name: "Save proxy" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].port).toBe(1080);
+  });
+});
+
 describe("port test", () => {
   it("names the tested address, even when the form changed meanwhile", async () => {
     let reply = (_: unknown) => {};

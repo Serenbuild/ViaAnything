@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
   Activity, ArrowDownRight, ArrowRight, Blocks, Check, ChevronRight, CircleHelp,
@@ -13,6 +14,7 @@ import { displayEndpoint } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
 import { useProgress } from "@/lib/useProgress";
 import brandMark from "../src-tauri/icons/icon.svg?raw";
+import { version } from "../package.json";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { Button } from "@/components/ui/button";
@@ -48,24 +50,36 @@ export default function App() {
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
+  // An open dialog keeps its shortcuts to itself: a second one would discard what was typed in it.
+  const shortcuts = !loading && !loadError && !appEditor.open && !proxyEditor.open && !confirming;
   useEffect(() => {
+    if (!shortcuts) return;
     function onKeys(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault(); setView("apps"); document.getElementById("app-search")?.focus();
+      if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "k") {
+        event.preventDefault();
+        // The search box is not on every page, so it has to be there before it can be focused.
+        flushSync(() => setView("apps"));
+        document.getElementById("app-search")?.focus();
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "n") {
+      if (key === "n") {
         event.preventDefault(); setAppEditor({ open: true, initial: null });
       }
     }
     window.addEventListener("keydown", onKeys);
     return () => window.removeEventListener("keydown", onKeys);
-  }, []);
+  }, [shortcuts]);
 
   const profileById = useMemo(() => new Map(state.profiles.map((p) => [p.id, p])), [state.profiles]);
   const filteredApps = state.apps.filter((app) => `${app.name} ${app.appPath} ${profileById.get(app.profileId)?.name ?? ""}`.toLowerCase().includes(query.toLowerCase()));
   const filteredProfiles = state.profiles.filter((profile) => `${profile.name} ${profile.host} ${profile.port}`.toLowerCase().includes(query.toLowerCase()));
 
-  async function mutate(work: () => Promise<AppState>) { setState(await work()); }
+  async function mutate(work: () => Promise<AppState>) {
+    try { setState(await work()); }
+    // Another copy of the app, or an edit by hand, may be the reason: show what is there now.
+    catch (error) { await reload(); throw error; }
+  }
   async function removeApp(entry: AppEntry) {
     try { await mutate(() => api.deleteApp(entry.id)); toast.success(t("apps.removed")); } catch (error) { toastError(error, t); }
   }
@@ -78,6 +92,9 @@ export default function App() {
       setState(next); setLoadError(null);
       toast.success(t("status.resetDone"), backup ? { description: t("status.resetBackup", { path: backup }), duration: 12000 } : undefined);
     } catch (error) { toastError(error, t); }
+  }
+  async function openProjectPage() {
+    try { await api.openProjectPage(); } catch (error) { toastError(error, t); }
   }
   const askRemoveApp = (entry: AppEntry) => setConfirming({ title: t("apps.removeNamed", { name: entry.name }), description: t("apps.removeConfirm", { name: entry.name }), action: t("common.remove"), run: () => removeApp(entry) });
   const askRemoveProfile = (profile: ProxyProfile) => setConfirming({ title: t("proxy.deleteNamed", { name: profile.name }), description: t("proxy.removeConfirm", { name: profile.name }), action: t("common.delete"), run: () => removeProfile(profile) });
@@ -121,7 +138,7 @@ export default function App() {
       <nav><NavItem icon={CircleHelp} label={t("nav.about")} active={view === "about"} onClick={() => { setView("about"); setQuery(""); }}/></nav>
       <div className="sidebar-bottom">
         <div className="sidebar-callout"><div className="flex items-center gap-2 font-semibold text-[var(--foreground)]"><ShieldCheck size={15} className="text-[var(--primary)]"/> {t("privacy.title")}</div><p className="mt-2 text-[11px] leading-[1.65] text-[var(--soft-foreground)]">{t("privacy.detail")}</p></div>
-        <div className="sidebar-footer"><span className="flex size-7 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]"><Command size={13}/></span><span>ViaAnything <span className="text-[var(--faint-foreground)]">v0.1</span></span></div>
+        <div className="sidebar-footer"><span className="flex size-7 items-center justify-center rounded-lg bg-[var(--primary-subtle)] text-[var(--primary)]"><Command size={13}/></span><span>ViaAnything <span className="text-[var(--faint-foreground)]">{`v${version}`}</span></span></div>
       </div>
     </aside>
 
@@ -179,7 +196,7 @@ export default function App() {
         {view === "about" && <>
           <div className="page-intro"><div><div className="eyebrow"><ShieldCheck size={13}/> {t("about.eyebrow")}</div><h1>{t("about.title")}<span className="period">.</span></h1><p>{t("about.tagline")}</p></div></div>
           <div className="about-grid"><Info icon={Check} title={t("about.serviceTitle")} description={t("about.serviceDetail")}/><Info icon={LockKeyhole} title={t("about.localTitle")} description={t("about.localDetail")}/><Info icon={Settings2} title={t("about.bestTitle")} description={t("about.bestDetail")}/><Info icon={Activity} title={t("about.guardTitle")} description={t("about.guardDetail")}/></div>
-          <div className="mt-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6"><h3 className="text-[14px] font-semibold">{t("about.compatTitle")}</h3><p className="mt-2 max-w-[700px] text-[12px] leading-[1.8] text-[var(--muted-foreground)]">{t("about.compatDetail")}</p><a className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--primary)] hover:underline" href="https://github.com/Serenbuild/ViaAnything" target="_blank" rel="noreferrer">{t("about.github")} <ExternalLink size={12}/></a></div>
+          <div className="mt-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6"><h3 className="text-[14px] font-semibold">{t("about.compatTitle")}</h3><p className="mt-2 max-w-[700px] text-[12px] leading-[1.8] text-[var(--muted-foreground)]">{t("about.compatDetail")}</p><button className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--primary)] hover:underline" onClick={() => void openProjectPage()}>{t("about.github")} <ExternalLink size={12}/></button></div>
         </>}
       </div>
     </main>

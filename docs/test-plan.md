@@ -5,12 +5,15 @@
 | Test group | Command | Coverage |
 |---|---|---|
 | TS validation and helper formatting | `npm test` | Port, host, bypass, absolute `.app` path, display output. |
-| Rendered UI behavior | `npm test` | Confirmation before deleting, settings recovery, the bypass field, and port-test results and progress with replies in any order, in jsdom with a mocked IPC bridge. |
+| Rendered UI behavior | `npm test` | Confirmation before deleting, settings recovery, the bypass and port fields, shortcuts, the theme menu, changes made by another copy of the app, and port-test results and progress with replies in any order, in jsdom with a mocked IPC bridge. |
 | Translated errors | `npm test`, `npm run test:rust`, `npm run test:macos-launch` | Same codes in Rust, TypeScript and the Swift helper; every code explained in both languages. |
 | TS strict types | `npm run typecheck` | Props, JSON DTOs, state flow. |
-| Rust pure unit tests | `npm run test:rust` | Unreadable settings, reset backups, time limits, launches that take turns, a silent helper, legacy migration, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
+| Rust pure unit tests | `npm run test:rust` | Unreadable settings, duplicated IDs, two stores that share one file, where the helper is looked for, reset backups, time limits, launches that take turns, a silent helper, legacy migration, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
+| Rust lint | `npm run lint:rust` | Clippy with warnings as errors. |
+| Source installer | `npm run test:macos-installer`, `npm run test:macos-installer-e2e` | Refusals before any download, checksums, backup of the previous app, untouched settings, removal of old build folders; with stand-ins for the network and native tools. |
 | macOS helper compile | `npm run prepare:macos` | Swift/AppKit compile + app icons. |
 | Native LaunchServices fixture | `npm run test:macos-launch` | Actual target environment/arguments with poisoned parent proxies; HTTP, SOCKS5 and Chromium-only. Requires a macOS GUI session; skipped on other OSes. |
+| Release, version and dependency contract | `npm run test:release-contract` | Separate build and publish permissions, publish steps with a stand-in for `gh`, pinned actions, matching lock files, supported macOS version. |
 | Frontend bundle | `npm run web:build` | React/Vite output and toolchain. |
 
 ## Manual acceptance on a Mac (required before release)
@@ -30,7 +33,9 @@
 - [ ] Stop listener: verify fail-closed and no target app start.
 - [ ] Keep selected app running: verify explicit rejection and no success notification.
 - [ ] For each supported target app, independently verify proxy exit IP and DNS; document apps that ignore settings.
-- [ ] Verify keyboard shortcuts and accessible focus in dialogs.
+- [ ] Verify keyboard shortcuts and accessible focus in dialogs: `⌘N` in an open form changes nothing, `⌘K` works from every page.
+- [ ] "View on GitHub" opens the default browser.
+- [ ] Open two copies (`open -n`), save a proxy in each: after a restart both are there.
 - [ ] Build `.app` and `.dmg`, verify resource helper exists and is executable inside bundle.
 - [ ] Validate Apple Silicon and Intel behavior, code-signing and notarization before distribution.
 

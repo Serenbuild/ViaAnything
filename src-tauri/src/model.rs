@@ -66,6 +66,29 @@ impl Default for AppState {
     }
 }
 
+impl AppState {
+    /// Gives each entry of a duplicated ID a new one, so that the list, the launch and a deletion
+    /// always mean the same entry. An application that pointed to a duplicated proxy is left without
+    /// one: any of them could be meant. The result depends on nothing but the content.
+    pub fn with_unique_ids(mut self) -> Self {
+        let linked = self.apps.iter().map(|app| app.profile_id.clone()).collect();
+        separate(self.profiles.iter_mut().map(|profile| &mut profile.id).collect(), linked);
+        separate(self.apps.iter_mut().map(|app| &mut app.id).collect(), Vec::new());
+        self
+    }
+}
+
+fn separate(ids: Vec<&mut String>, mut taken: Vec<String>) {
+    let before: Vec<String> = ids.iter().map(|id| (*id).clone()).collect();
+    taken.extend(before.iter().cloned());
+    let mut unused = (1..).map(|number| format!("recovered-{number}")).filter(|id| !taken.contains(id));
+    for id in ids {
+        if before.iter().filter(|other| *other == id).count() > 1 {
+            id.clone_from(&unused.next().expect("the numbers never end"));
+        }
+    }
+}
+
 fn valid_label(value: &str, max: usize) -> bool {
     let trimmed = value.trim();
     (1..=max).contains(&trimmed.chars().count()) && !trimmed.chars().any(char::is_control)
@@ -142,6 +165,23 @@ mod tests {
         let state = AppState::default();
         assert_eq!(state.schema_version, 1);
         assert!(validate_profile(&state.profiles[0]).is_ok());
+    }
+
+    #[test]
+    fn a_new_id_is_never_one_that_is_in_use() {
+        let profile = |id: &str| ProxyProfile { id: id.into(), ..AppState::default().profiles.remove(0) };
+        let app = |id: &str, profile_id: &str| AppEntry {
+            id: id.into(), name: "App".into(), app_path: "/Applications/App.app".into(),
+            profile_id: profile_id.into(), mode: LaunchMode::Environment,
+        };
+        let state = AppState {
+            schema_version: 1,
+            profiles: vec![profile("p"), profile("recovered-1"), profile("p")],
+            // The second one lost its proxy earlier and must not get another one by accident.
+            apps: vec![app("a", "p"), app("b", "recovered-2")],
+        }.with_unique_ids();
+        assert_eq!(state.profiles.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["recovered-3", "recovered-1", "recovered-4"]);
+        assert_eq!(state.apps.iter().map(|a| (a.id.as_str(), a.profile_id.as_str())).collect::<Vec<_>>(), [("a", "p"), ("b", "recovered-2")]);
     }
 
     #[test]

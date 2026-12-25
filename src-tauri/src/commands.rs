@@ -1,4 +1,4 @@
-use std::sync::{Mutex, PoisonError};
+use std::{process::Command, sync::{Mutex, PoisonError}};
 
 use tauri::{AppHandle, Manager, State};
 use crate::{
@@ -111,6 +111,22 @@ fn launch_saved(id: &str, app: &AppHandle) -> Result<LaunchResult, AppError> {
     launch(app, entry, profile)
 }
 
+/// Fixed here, so that the page can never choose what is opened.
+const PROJECT_PAGE: &str = "https://github.com/Serenbuild/ViaAnything";
+
+#[tauri::command]
+pub async fn open_project_page() -> Result<(), AppError> {
+    in_background(|| open_page(&mut Command::new("/usr/bin/open"))).await
+}
+
+fn open_page(opener: &mut Command) -> Result<(), AppError> {
+    match opener.arg(PROJECT_PAGE).status() {
+        Ok(status) if status.success() => Ok(()),
+        // The address instead of the reason: with it, the user can open the page without us.
+        _ => Err(ErrorCode::LinkNotOpened.with(PROJECT_PAGE)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,6 +140,18 @@ mod tests {
         assert_ne!(worker, caller);
         let error = tauri::async_runtime::block_on(in_background::<()>(|| Err(ErrorCode::AppMissing.into()))).unwrap_err();
         assert_eq!(error.code, ErrorCode::AppMissing);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn the_project_page_is_opened_or_its_address_reported() {
+        let mut opener = Command::new("/bin/sh");
+        opener.args(["-c", r#"[ "$#" = 1 ] && [ "$1" = https://github.com/Serenbuild/ViaAnything ]"#, "open"]);
+        assert_eq!(open_page(&mut opener), Ok(()));
+        for broken in ["/usr/bin/false", "/nonexistent"] {
+            let error = open_page(&mut Command::new(broken)).unwrap_err();
+            assert_eq!((error.code, error.detail.as_deref()), (ErrorCode::LinkNotOpened, Some(PROJECT_PAGE)));
+        }
     }
 
     #[test]

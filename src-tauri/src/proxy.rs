@@ -92,25 +92,31 @@ mod tests {
 
     fn profile() -> ProxyProfile { AppState::default().profiles.remove(0) }
 
+    /// A listening port, and one that refuses connections, for as long as the sockets are kept.
+    /// The second one never listened: a listener that is closed can live on for a moment in a
+    /// process that another test starts just then.
+    fn open_and_closed() -> (SocketAddr, SocketAddr, impl Sized) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let open = listener.local_addr().unwrap();
+        let client = TcpStream::connect(open).unwrap();
+        (open, client.local_addr().unwrap(), (listener, client))
+    }
+
     #[test]
     fn port_check_tells_open_and_closed_ports_apart() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let mut profile = profile();
-        profile.port = listener.local_addr().unwrap().port();
-        assert!(check_proxy(&profile).unwrap().reachable);
-        drop(listener);
-        assert!(!check_proxy(&profile).unwrap().reachable);
+        let (open, closed, _sockets) = open_and_closed();
+        for (address, reachable) in [(open, true), (closed, false)] {
+            let profile = ProxyProfile { port: address.port(), ..profile() };
+            assert_eq!(check_proxy(&profile).unwrap().reachable, reachable);
+        }
     }
 
     #[test]
     fn addresses_share_one_deadline() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let open = listener.local_addr().unwrap();
-        let unused = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let closed = unused.local_addr().unwrap();
-        drop(unused);
+        let (open, closed, _sockets) = open_and_closed();
         let now = Instant::now();
         assert!(any_accepts(&[closed, open], now + CONNECT_LIMIT));
+        assert!(!any_accepts(&[closed], now + CONNECT_LIMIT));
         assert!(!any_accepts(&[open], now));
         assert!(!any_accepts(&[], now + CONNECT_LIMIT));
     }
