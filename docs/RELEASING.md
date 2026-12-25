@@ -24,7 +24,9 @@ macOS Apple Silicon 用户可选择[官方源码安装脚本](../scripts/install
 4. 得到 `ViaAnything_v<版本号>_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，以及一个 **Draft + prerelease**（仅维护者可审核的草稿）。标签或同名 Release（含草稿）已存在时，工作流会停止；要重新生成，请先删除旧草稿。
 5. 打开 **Releases** 草稿，核对文件名称、SHA256、发布说明和安全状态。未经签名、公证及安装验收，**不得直接将草稿发布为公开 Stable Release**。
 
-Intel 安装包不在这个草稿里：在同一提交上运行 **macOS Intel x86_64 unsigned developer preview**，把产物加进草稿，并合并两份 `SHA256SUMS.txt`。
+Intel 安装包不在这个草稿里：在同一提交上运行 **macOS Intel x86_64 unsigned developer preview**，把产物加进草稿，并合并两份 `SHA256SUMS.txt`。两边必须出自同一个提交；其中一边需要改代码时，删掉草稿，两边都重新构建。
+
+如果任务在排队约 15 分钟后失败、一个步骤都没有执行，并提示 “The job was not acquired by Runner”，说明 GitHub 当时没有空闲的 macOS 机器。用 **Re-run failed jobs** 重跑即可。
 
 执行期间的 GitHub Actions Artifact 是临时构建产物，不代替稳定下载链接。草稿 Release 不会对普通用户显示为可下载版本。
 
@@ -81,7 +83,9 @@ This is not an equivalent substitute for a signed and notarized DMG. Native comp
    - `publish` can write, but runs no project code and no dependencies. It checks the file names and checksums, then creates a **draft prerelease**. An existing tag or release, drafts included, stops it; delete an old draft before you run the workflow again.
 4. Review the draft and checksums. **Do not publish** as a public stable release while the artifacts are unsigned, unnotarized or untested on a fresh Mac.
 
-The Intel packages are not part of this draft. Run **macOS Intel x86_64 unsigned developer preview** on the same commit, add its files to the draft and merge the two `SHA256SUMS.txt` files.
+The Intel packages are not part of this draft. Run **macOS Intel x86_64 unsigned developer preview** on the same commit, add its files to the draft and merge the two `SHA256SUMS.txt` files. Both must come from the same commit: if one of them needs a code change, delete the draft and build both again.
+
+If a job fails after waiting for about 15 minutes, without having run a single step, and says "The job was not acquired by Runner", GitHub had no free macOS machine. Use **Re-run failed jobs**.
 
 ### Dependency versions and lock files
 

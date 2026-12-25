@@ -21,10 +21,10 @@ ViaAnything is a **lightweight, privacy-first, cross-platform desktop proxy laun
   <sub>Home screen with sample data</sub>
 </p>
 
-> **Release status:** v0.1.3 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.** The Intel build has not been tested on real Intel hardware. ViaAnything was formerly called LaunchAnything.
+> **Release status:** v0.1.4 ships native DMGs for Apple Silicon and Intel Macs. **Both are unsigned and not Apple-notarized: developer pre-releases, not a stable release.** The Intel build has not been tested on real Intel hardware. ViaAnything was formerly called LaunchAnything.
 
 ## Download and install
-> **Prebuilt macOS developer DMGs:** [Apple Silicon arm64](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.3/ViaAnything_v0.1.3_macos_arm64_UNSIGNED.dmg) · [Intel x86_64](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.3/ViaAnything_v0.1.3_macos_x86_64_UNSIGNED.dmg) · [Downloads and SHA-256 checksums](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.3). Pick the one for your chip. Use "Open Anyway" only if you trust the download and macOS blocks it as an unidentified developer.
+> **Prebuilt macOS developer DMGs:** [Apple Silicon arm64](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.4/ViaAnything_v0.1.4_macos_arm64_UNSIGNED.dmg) · [Intel x86_64](https://github.com/Serenbuild/ViaAnything/releases/download/v0.1.4/ViaAnything_v0.1.4_macos_x86_64_UNSIGNED.dmg) · [Downloads and SHA-256 checksums](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.4). Pick the one for your chip. **They need macOS 14 or later; on macOS 12 and 13, use [v0.1.3](https://github.com/Serenbuild/ViaAnything/releases/tag/v0.1.3).** Use "Open Anyway" only if you trust the download and macOS blocks it as an unidentified developer.
 
 ### One-command Mac installation
 
