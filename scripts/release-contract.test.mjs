@@ -80,7 +80,9 @@ describe("release workflow safety contract", () => {
     const tests = [...ci.matchAll(/npm (?:run )?(test\S*|typecheck|doctor|prepare:macos)/g)].map(([command]) => command);
     assert.ok(tests.length >= 9);
     assert.deepEqual(tests.filter((command) => !new RegExp(`${command}$`, "m").test(build)), []);
-    assert.doesNotMatch(build, /cache/i);
+    const off = /^ +package-manager-cache: false\n/m;
+    assert.match(build, off);
+    assert.doesNotMatch(build.replace(off, ""), /cache/i);
   });
 });
 
