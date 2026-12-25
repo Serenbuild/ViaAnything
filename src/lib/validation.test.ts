@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appDisplayName, displayEndpoint, validateApp, validateProfile } from "./validation";
 import type { AppEntry, ProxyProfile } from "./models";
+import hosts from "./fixtures/hosts.json";
 
 const profile: ProxyProfile = {
   id: "p1", name: "Local", host: "127.0.0.1", port: 7890, scheme: "http", bypass: ["localhost"],
@@ -16,6 +17,16 @@ describe("configuration validation", () => {
     expect(validateProfile({ ...profile, port: 7890 })).toBeNull();
   });
   it("rejects broken bypass syntax", () => expect(validateProfile({ ...profile, bypass: ["example.com;evil"] })).toBeTruthy());
+  it.each(hosts.valid)("accepts host %j", (host) => expect(validateProfile({ ...profile, host })).toBeNull());
+  it.each(hosts.invalid)("rejects host %j", (host) => expect(validateProfile({ ...profile, host })).toBeTruthy());
+  it("limits names by characters, not bytes or UTF-16 units", () => {
+    for (const character of ["a", "代", "🚀"]) {
+      expect(validateProfile({ ...profile, name: character.repeat(70) })).toBeNull();
+      expect(validateProfile({ ...profile, name: character.repeat(71) })).toBeTruthy();
+      expect(validateApp({ ...app, name: character.repeat(70) })).toBeNull();
+      expect(validateApp({ ...app, name: character.repeat(71) })).toBeTruthy();
+    }
+  });
   it("requires an absolute app bundle", () => {
     expect(validateApp(app)).toBeNull();
     expect(validateApp({ ...app, appPath: "./Test.app" })).toBeTruthy();

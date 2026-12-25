@@ -1,8 +1,9 @@
 import { invokeNative } from "./nativeBridge";
-import type { AppEntry, AppState, LaunchResult, ProxyCheck, ProxyProfile } from "./models";
+import type { AppEntry, AppState, LaunchResult, ProxyCheck, ProxyProfile, ResetResult } from "./models";
 
 export const api = {
   loadState: () => invokeNative<AppState>("load_state"),
+  resetSettings: () => invokeNative<ResetResult>("reset_settings"),
   saveProfile: (profile: ProxyProfile) => invokeNative<AppState>("save_profile", { profile }),
   deleteProfile: (id: string) => invokeNative<AppState>("delete_profile", { id }),
   saveApp: (entry: AppEntry) => invokeNative<AppState>("save_app", { entry }),

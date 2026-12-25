@@ -1,11 +1,13 @@
-use std::{fs, path::{Path, PathBuf}, sync::Mutex};
+use std::{fs, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}, time::{SystemTime, UNIX_EPOCH}};
+
+use serde::Serialize;
 
 use crate::model::AppState;
 
 /// Bundle identifier used before the rename; its settings are copied once, never changed.
 const LEGACY_IDENTIFIER: &str = "dev.serenbuild.launchanything";
 
-pub fn migrate_legacy_settings(config_dir: &Path) -> Result<(), String> {
+fn migrate_legacy_settings(config_dir: &Path) -> Result<(), String> {
     let target = config_dir.join("state.json");
     let Some(root) = config_dir.parent() else { return Ok(()) };
     let source = root.join(LEGACY_IDENTIFIER).join("state.json");
@@ -19,45 +21,103 @@ pub fn migrate_legacy_settings(config_dir: &Path) -> Result<(), String> {
     fs::rename(&temp, &target).map_err(fail)
 }
 
+/// Reads the settings, or the defaults when none were saved yet. Never writes to an existing file.
+fn load(config_dir: &Path) -> Result<AppState, String> {
+    migrate_legacy_settings(config_dir)?;
+    let path = config_dir.join("state.json");
+    if !path.exists() {
+        return Ok(AppState::default());
+    }
+    let raw = fs::read_to_string(&path).map_err(|e| format!("Cannot read settings: {e}"))?;
+    let loaded: AppState = serde_json::from_str(&raw)
+        .map_err(|e| format!("Settings are damaged; original file was preserved: {e}"))?;
+    if loaded.schema_version != 1 {
+        return Err("Unsupported settings format. Your settings were not changed.".into());
+    }
+    Ok(loaded)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResetResult {
+    pub state: AppState,
+    /// Where the unreadable file was copied; `None` when there was no file to keep.
+    pub backup: Option<String>,
+}
+
 pub struct AppStore {
-    path: PathBuf,
-    state: Mutex<AppState>,
+    config_dir: PathBuf,
+    /// A load error is kept here so the window can open and explain it. Until it is resolved,
+    /// nothing is written, so the file on disk stays as it was.
+    state: Mutex<Result<AppState, String>>,
 }
 
 impl AppStore {
-    pub fn new(config_dir: PathBuf) -> Result<Self, String> {
-        let path = config_dir.join("state.json");
-        let state = if path.exists() {
-            let raw = fs::read_to_string(&path).map_err(|e| format!("Cannot read settings: {e}"))?;
-            let loaded: AppState = serde_json::from_str(&raw)
-                .map_err(|e| format!("Settings are damaged; original file was preserved: {e}"))?;
-            if loaded.schema_version != 1 {
-                return Err("Unsupported settings format. Your settings were not changed.".into());
-            }
-            loaded
-        } else {
-            AppState::default()
-        };
-        Ok(Self { path, state: Mutex::new(state) })
+    pub fn open(config_dir: PathBuf) -> Self {
+        let state = Mutex::new(load(&config_dir));
+        Self { config_dir, state }
+    }
+
+    fn lock(&self) -> Result<MutexGuard<'_, Result<AppState, String>>, String> {
+        self.state.lock().map_err(|_| "Settings lock failed.".into())
     }
 
     pub fn snapshot(&self) -> Result<AppState, String> {
-        self.state.lock().map(|guard| guard.clone()).map_err(|_| "Settings lock failed.".into())
+        self.lock()?.clone()
+    }
+
+    /// Like `snapshot`, but reads the file again if it could not be loaded before.
+    pub fn load(&self) -> Result<AppState, String> {
+        let mut guard = self.lock()?;
+        if guard.is_err() {
+            *guard = load(&self.config_dir);
+        }
+        guard.clone()
     }
 
     pub fn update(&self, edit: impl FnOnce(&mut AppState) -> Result<(), String>) -> Result<AppState, String> {
-        let mut guard = self.state.lock().map_err(|_| "Settings lock failed.".to_string())?;
-        let mut next = guard.clone();
+        let mut guard = self.lock()?;
+        let mut next = guard.clone()?;
         edit(&mut next)?;
-        let bytes = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("Cannot create settings directory: {e}"))?;
-        }
-        let temp = self.path.with_extension("json.tmp");
-        fs::write(&temp, &bytes).map_err(|e| format!("Cannot save settings: {e}"))?;
-        fs::rename(&temp, &self.path).map_err(|e| format!("Cannot commit settings: {e}"))?;
-        *guard = next.clone();
+        self.write(&next)?;
+        *guard = Ok(next.clone());
         Ok(next)
+    }
+
+    /// Replaces settings that cannot be loaded with the defaults, after copying them aside.
+    pub fn reset(&self) -> Result<ResetResult, String> {
+        let mut guard = self.lock()?;
+        if guard.is_ok() {
+            return Err("Settings are loaded correctly; nothing was reset.".into());
+        }
+        let backup = self.back_up().map_err(|e| format!("Cannot back up settings; nothing was changed: {e}"))?;
+        let state = AppState::default();
+        self.write(&state)?;
+        *guard = Ok(state.clone());
+        Ok(ResetResult { state, backup: backup.map(|path| path.display().to_string()) })
+    }
+
+    fn back_up(&self) -> std::io::Result<Option<PathBuf>> {
+        let path = self.config_dir.join("state.json");
+        if !path.exists() {
+            return Ok(None);
+        }
+        let mut stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs());
+        let backup = loop {
+            let candidate = self.config_dir.join(format!("state.damaged-{stamp}.json"));
+            if !candidate.exists() { break candidate; }
+            stamp += 1;
+        };
+        fs::copy(&path, &backup)?;
+        Ok(Some(backup))
+    }
+
+    fn write(&self, state: &AppState) -> Result<(), String> {
+        let bytes = serde_json::to_vec_pretty(state).map_err(|e| e.to_string())?;
+        fs::create_dir_all(&self.config_dir).map_err(|e| format!("Cannot create settings directory: {e}"))?;
+        let temp = self.config_dir.join("state.json.tmp");
+        fs::write(&temp, &bytes).map_err(|e| format!("Cannot save settings: {e}"))?;
+        fs::rename(&temp, self.config_dir.join("state.json")).map_err(|e| format!("Cannot commit settings: {e}"))
     }
 }
 
@@ -82,7 +142,7 @@ mod tests {
         migrate_legacy_settings(&dir).unwrap();
 
         assert_eq!(fs::read(dir.join("state.json")).unwrap(), fs::read(&old).unwrap());
-        assert!(AppStore::new(dir).unwrap().snapshot().unwrap().profiles.is_empty());
+        assert!(AppStore::open(dir).snapshot().unwrap().profiles.is_empty());
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -108,6 +168,112 @@ mod tests {
         migrate_legacy_settings(&dir).unwrap();
 
         assert!(!dir.join("state.json").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    const DAMAGED: &str = "{ \"schemaVersion\": 1, \"profiles\": [";
+    const NEWER: &str = r#"{"schemaVersion":2,"profiles":[],"apps":[]}"#;
+    const REPAIRED: &str = r#"{"schemaVersion":1,"profiles":[],"apps":[]}"#;
+
+    fn files(dir: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn unreadable_settings_open_with_an_error_and_block_every_write() {
+        for (name, raw) in [("damaged", DAMAGED), ("newer", NEWER), ("empty", "")] {
+            let dir = config_root(name).join("app");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("state.json"), raw).unwrap();
+
+            let store = AppStore::open(dir.clone());
+
+            assert!(store.snapshot().is_err());
+            assert!(store.load().is_err());
+            assert!(store.update(|_| panic!("must not edit unloaded settings")).is_err());
+            assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), raw);
+            assert_eq!(files(&dir), ["state.json"]);
+            fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn loading_again_picks_up_a_repaired_file() {
+        let dir = config_root("repair").join("app");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("state.json"), DAMAGED).unwrap();
+        let store = AppStore::open(dir.clone());
+        fs::write(dir.join("state.json"), REPAIRED).unwrap();
+
+        assert!(store.load().unwrap().profiles.is_empty());
+        assert!(store.update(|_| Ok(())).is_ok());
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn reset_keeps_the_original_bytes_and_every_earlier_backup() {
+        let dir = config_root("reset").join("app");
+        fs::create_dir_all(&dir).unwrap();
+        let mut backups = Vec::new();
+        for raw in [DAMAGED, NEWER] {
+            fs::write(dir.join("state.json"), raw).unwrap();
+            let store = AppStore::open(dir.clone());
+            let result = store.reset().unwrap();
+            assert_eq!(result.state.profiles.len(), 1);
+            backups.push((PathBuf::from(result.backup.unwrap()), raw));
+            assert!(store.update(|_| Ok(())).is_ok());
+        }
+        assert_ne!(backups[0].0, backups[1].0);
+        for (backup, raw) in backups {
+            assert_eq!(fs::read_to_string(backup).unwrap(), raw);
+        }
+        assert_eq!(AppStore::open(dir.clone()).snapshot().unwrap().profiles.len(), 1);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn reset_is_refused_for_settings_that_loaded() {
+        let dir = config_root("healthy").join("app");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("state.json"), REPAIRED).unwrap();
+
+        assert!(AppStore::open(dir.clone()).reset().is_err());
+
+        assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), REPAIRED);
+        assert_eq!(files(&dir), ["state.json"]);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_failed_backup_leaves_the_settings_alone() {
+        let dir = config_root("no-backup").join("app");
+        // A directory in place of the file can be neither read nor copied.
+        fs::create_dir_all(dir.join("state.json")).unwrap();
+        let store = AppStore::open(dir.clone());
+
+        assert!(store.reset().unwrap_err().contains("nothing was changed"));
+
+        assert!(dir.join("state.json").is_dir());
+        assert!(store.snapshot().is_err());
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_failed_migration_is_reported_instead_of_stopping_the_app() {
+        let root = config_root("blocked");
+        let old = root.join(LEGACY_IDENTIFIER).join("state.json");
+        fs::write(&old, REPAIRED).unwrap();
+        let dir = root.join("app");
+        fs::write(&dir, "a file where the directory belongs").unwrap();
+
+        let store = AppStore::open(dir.clone());
+        assert!(store.snapshot().unwrap_err().contains("Cannot migrate settings"));
+
+        fs::remove_file(&dir).unwrap();
+        assert!(store.load().unwrap().profiles.is_empty());
+        assert_eq!(fs::read_to_string(&old).unwrap(), REPAIRED);
         fs::remove_dir_all(root).unwrap();
     }
 }

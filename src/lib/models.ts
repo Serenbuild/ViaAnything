@@ -24,6 +24,8 @@ export interface AppState {
   apps: AppEntry[];
 }
 
+export interface ResetResult { state: AppState; backup: string | null }
+
 export interface ProxyCheck {
   reachable: boolean;
   latencyMs: number | null;

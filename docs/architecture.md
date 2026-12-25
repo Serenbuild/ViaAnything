@@ -34,4 +34,4 @@ Do not enable App Sandbox: Apple explicitly ignores `NSWorkspace.OpenConfigurati
 
 ### Data file
 
-`app.path().app_config_dir()/state.json`, platform-selected user app config directory. No secrets are stored. Unknown schema versions fail without migration, preserving the original bytes. All writes are synchronized behind a process-local mutex.
+`app.path().app_config_dir()/state.json`, platform-selected user app config directory. No secrets are stored. A file that is damaged or has an unknown schema version is left untouched: the window opens with the error, all writes are refused, and the user can retry after a repair or run `reset_settings`, which copies the file to `state.damaged-<unix time>.json` before writing the defaults (SDD-021). All writes are synchronized behind a process-local mutex.

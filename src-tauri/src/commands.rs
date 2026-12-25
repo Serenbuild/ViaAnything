@@ -3,12 +3,17 @@ use crate::{
     launch::{launch, LaunchResult},
     model::{AppEntry, AppState, ProxyProfile, validate_app, validate_profile},
     proxy::{check_proxy, ProxyCheck},
-    store::AppStore,
+    store::{AppStore, ResetResult},
 };
 
 #[tauri::command]
 pub fn load_state(store: State<'_, AppStore>) -> Result<AppState, String> {
-    store.snapshot()
+    store.load()
+}
+
+#[tauri::command]
+pub fn reset_settings(store: State<'_, AppStore>) -> Result<ResetResult, String> {
+    store.reset()
 }
 
 #[tauri::command]

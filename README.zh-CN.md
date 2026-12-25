@@ -49,7 +49,7 @@ INSTALLER="$(mktemp "${TMPDIR:-/tmp}/viaanything-installer.XXXXXXXX")" && curl -
 - **三种代理启动模式**：环境变量、Chromium / Electron 启动参数、组合模式。
 - **原生启动**：Rust 后端校验参数，macOS 使用 Swift/AppKit LaunchServices。
 - **安全边界**：端口 TCP 不可达时拒绝启动，隔离父进程遗留的代理环境，避免已运行 APP 悄悄复用旧进程。
-- **本地优先**：配置以版本化 JSON 保存在本机；不要求登录账号，不收集遥测。
+- **本地优先**：配置以版本化 JSON 保存在本机；不要求登录账号，不收集遥测。配置文件损坏时会说明原因，并可先备份再重置。
 - **双语与效率**：简体中文 / 英文即时切换，记住语言偏好；macOS 支持 `⌘ K` 搜索与 `⌘ N` 新增应用。
 
 ## 日常使用

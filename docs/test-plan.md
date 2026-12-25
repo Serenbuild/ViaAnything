@@ -5,8 +5,9 @@
 | Test group | Command | Coverage |
 |---|---|---|
 | TS validation and helper formatting | `npm test` | Port, host, bypass, absolute `.app` path, display output. |
+| Rendered UI behavior | `npm test` | Confirmation before deleting, settings recovery and the bypass field, in jsdom with a mocked IPC bridge. |
 | TS strict types | `npm run typecheck` | Props, JSON DTOs, state flow. |
-| Rust pure unit tests | `npm run test:rust` | State invariants, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
+| Rust pure unit tests | `npm run test:rust` | Unreadable settings, reset backups, legacy migration, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
 | macOS helper compile | `npm run prepare:macos` | Swift/AppKit compile + app icons. |
 | Native LaunchServices fixture | `npm run test:macos-launch` | Actual target environment/arguments with poisoned parent proxies; HTTP, SOCKS5 and Chromium-only. Requires a macOS GUI session; skipped on other OSes. |
 | Frontend bundle | `npm run web:build` | React/Vite output and toolchain. |
@@ -15,6 +16,8 @@
 
 - [ ] Clone, `npm install`, `npm run dev` opens a stable interactive window.
 - [ ] Add/edit/delete profile; state survives quit and restart.
+- [ ] Delete an app and a proxy: nothing is removed until the in-app dialog is confirmed.
+- [ ] Start with a damaged `state.json`: the window opens with the reason; reset keeps the original bytes in `state.damaged-*.json`.
 - [ ] Choose `.app` using native file chooser; if app bundles appear as directories, enter absolute path manually.
 - [ ] Add/edit/remove app; original `.app` remains untouched.
 - [ ] Start local HTTP test proxy, test TCP endpoint, launch an env-aware app; confirm PID.

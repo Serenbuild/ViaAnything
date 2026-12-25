@@ -3,7 +3,7 @@ import { ArrowRight, Check, LoaderCircle, Radio } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { ProxyProfile, ProxyScheme } from "@/lib/models";
-import { validateProfile } from "@/lib/validation";
+import { parseBypass, validateProfile } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
 import { translatedValidationError } from "@/lib/validationI18n";
 import { Button } from "@/components/ui/button";
@@ -17,25 +17,35 @@ const blank = (): ProxyProfile => ({ id: crypto.randomUUID(), name: "", scheme: 
 export function ProxyEditor({ open, initial, onOpenChange, onSave }: Props) {
   const { t } = useI18n();
   const [form, setForm] = useState<ProxyProfile>(blank);
+  // Kept as typed: turning it into a list on every keystroke would remove the comma just entered.
+  const [bypass, setBypass] = useState("");
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
-  useEffect(() => { if (open) setForm(initial ? structuredClone(initial) : blank()); }, [open, initial]);
+  useEffect(() => {
+    if (!open) return;
+    const next = initial ? structuredClone(initial) : blank();
+    setForm(next);
+    setBypass(next.bypass.join(", "));
+  }, [open, initial]);
+  const draft = (): ProxyProfile => ({ ...form, name: form.name.trim(), host: form.host.trim(), bypass: parseBypass(bypass) });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const error = validateProfile(form);
+    const profile = draft();
+    const error = validateProfile(profile);
     if (error) return toast.error(translatedValidationError(error, t));
     setBusy(true);
-    try { await onSave({ ...form, name: form.name.trim(), host: form.host.trim() }); onOpenChange(false); toast.success(t("proxyForm.saved")); }
+    try { await onSave(profile); onOpenChange(false); toast.success(t("proxyForm.saved")); }
     catch (error) { toast.error(errorMessage(error)); }
     finally { setBusy(false); }
   }
   async function test() {
-    const error = validateProfile(form);
+    const profile = draft();
+    const error = validateProfile(profile);
     if (error) return toast.error(translatedValidationError(error, t));
     setTesting(true);
     try {
-      const result = await api.testProxy(form);
+      const result = await api.testProxy(profile);
       if (result.reachable) toast.success(t("proxyForm.portOk", { latency: result.latencyMs ?? "—" }), { description: result.message });
       else toast.error(t("proxyForm.portFail"), { description: result.message });
     } catch (error) { toast.error(errorMessage(error)); }
@@ -52,7 +62,7 @@ export function ProxyEditor({ open, initial, onOpenChange, onSave }: Props) {
         <Field label={t("proxyForm.host")}><Input spellCheck={false} value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })}/></Field>
         <Field label={t("proxyForm.port")}><Input inputMode="numeric" type="number" min={1} max={65535} value={form.port} onChange={(e) => setForm({ ...form, port: Number(e.target.value) })}/></Field>
       </div>
-      <Field label={t("proxyForm.bypass")} hint={t("proxyForm.bypassHint")}><Input spellCheck={false} value={form.bypass.join(", ")} onChange={(e) => setForm({ ...form, bypass: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></Field>
+      <Field label={t("proxyForm.bypass")} hint={t("proxyForm.bypassHint")}><Input spellCheck={false} value={bypass} onChange={(e) => setBypass(e.target.value)} /></Field>
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-tinted)] p-3 text-[12px] leading-relaxed text-[var(--muted-foreground)]">{t("proxyForm.testDisclaimer")}</div>
       <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5">
         <Button type="button" variant="secondary" onClick={test} disabled={testing}>{testing ? <LoaderCircle className="animate-spin" size={15}/> : <Check size={15}/>} {t("proxyForm.test")}</Button>

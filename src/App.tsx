@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AppEditor } from "@/components/AppEditor";
 import { ProxyEditor } from "@/components/ProxyEditor";
+import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 
 const DEFAULT_DATA: AppState = { schemaVersion: 1, profiles: [], apps: [] };
 type View = "apps" | "proxies" | "about";
@@ -33,6 +34,7 @@ export default function App() {
   const [loadError, setLoadError] = useState<{ kind: "runtime" | "backend"; detail: string } | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
 
   const reload = useCallback(async () => {
@@ -61,13 +63,21 @@ export default function App() {
 
   async function mutate(work: () => Promise<AppState>) { setState(await work()); }
   async function removeApp(entry: AppEntry) {
-    if (!window.confirm(t("apps.removeConfirm", { name: entry.name }))) return;
     try { await mutate(() => api.deleteApp(entry.id)); toast.success(t("apps.removed")); } catch (error) { toast.error(errorMessage(error)); }
   }
   async function removeProfile(profile: ProxyProfile) {
-    if (!window.confirm(t("proxy.removeConfirm", { name: profile.name }))) return;
     try { await mutate(() => api.deleteProfile(profile.id)); toast.success(t("proxy.removed")); } catch (error) { toast.error(errorMessage(error)); }
   }
+  async function resetSettings() {
+    try {
+      const { state: next, backup } = await api.resetSettings();
+      setState(next); setLoadError(null);
+      toast.success(t("status.resetDone"), backup ? { description: t("status.resetBackup", { path: backup }), duration: 12000 } : undefined);
+    } catch (error) { toast.error(errorMessage(error)); }
+  }
+  const askRemoveApp = (entry: AppEntry) => setConfirming({ title: t("apps.removeNamed", { name: entry.name }), description: t("apps.removeConfirm", { name: entry.name }), action: t("common.remove"), run: () => removeApp(entry) });
+  const askRemoveProfile = (profile: ProxyProfile) => setConfirming({ title: t("proxy.deleteNamed", { name: profile.name }), description: t("proxy.removeConfirm", { name: profile.name }), action: t("common.delete"), run: () => removeProfile(profile) });
+  const askReset = () => setConfirming({ title: t("status.resetTitle"), description: t("status.resetConfirm"), action: t("status.reset"), run: resetSettings });
   async function launch(entry: AppEntry) {
     setLaunching(entry.id);
     try {
@@ -118,9 +128,12 @@ export default function App() {
             <strong>{t(loadError.kind === "runtime" ? "status.runtimeTitle" : "status.loadError")}</strong>
             {loadError.kind === "runtime"
               ? <p className="mt-2 max-w-[680px] leading-relaxed">{t("status.runtimeHint")}</p>
-              : <span className="ml-2 break-words">{loadError.detail}</span>}
+              : <><span className="ml-2 break-words">{loadError.detail}</span><p className="mt-2 max-w-[680px] leading-relaxed">{t("status.loadErrorHint")}</p></>}
           </div>
-          <Button variant="secondary" size="sm" className="shrink-0" onClick={() => void reload()}>{t("common.retry")}</Button>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="secondary" size="sm" onClick={() => void reload()}>{t("common.retry")}</Button>
+            {loadError.kind === "backend" && <Button variant="secondary" size="sm" onClick={askReset}>{t("status.reset")}</Button>}
+          </div>
         </div>}
         {!loadError && view === "apps" && <>
           <div className="page-intro"><div><div className="eyebrow"><Sparkles size={13}/> {t("apps.eyebrow")}</div><h1>{t("nav.apps")}<span className="period">.</span></h1><p>{t("apps.tagline")}</p></div><Button onClick={() => showAppEditor()} disabled={!!loadError}><Plus size={16}/> {t("apps.add")}</Button></div>
@@ -133,7 +146,7 @@ export default function App() {
               <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold text-[var(--foreground)]">{entry.name}</div><div className="mt-1 truncate text-[11px] text-[var(--soft-foreground)]" title={entry.appPath}>{entry.appPath}</div></div>
               <div className="hidden min-w-[155px] max-w-[200px] shrink-0 md:block"><div className="truncate text-[12px] font-medium text-[var(--muted-foreground)]">{profile?.name ?? t("apps.missingProfile")}</div><div className="mt-1 truncate font-mono text-[10px] text-[var(--faint-foreground)]">{profile ? displayEndpoint(profile) : "—"}</div></div>
               <Badge className="hidden min-w-[110px] justify-center xl:inline-flex">{t(`mode.${entry.mode}`)}</Badge>
-              <div className="ml-2 flex shrink-0 items-center gap-1"><Button variant="ghost" size="icon" title={t("apps.edit")} aria-label={t("apps.editNamed", { name: entry.name })} onClick={() => showAppEditor(entry)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" title={t("apps.remove")} aria-label={t("apps.removeNamed", { name: entry.name })} onClick={() => void removeApp(entry)}><Trash2 size={15}/></Button><Button size="sm" className="ml-2" disabled={launching === entry.id} onClick={() => void launch(entry)}>{launching === entry.id ? <LoaderCircle size={13} className="animate-spin"/> : <Play size={13} fill="currentColor"/>} {t("apps.launch")}</Button></div>
+              <div className="ml-2 flex shrink-0 items-center gap-1"><Button variant="ghost" size="icon" title={t("apps.edit")} aria-label={t("apps.editNamed", { name: entry.name })} onClick={() => showAppEditor(entry)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" title={t("apps.remove")} aria-label={t("apps.removeNamed", { name: entry.name })} onClick={() => askRemoveApp(entry)}><Trash2 size={15}/></Button><Button size="sm" className="ml-2" disabled={launching === entry.id} onClick={() => void launch(entry)}>{launching === entry.id ? <LoaderCircle size={13} className="animate-spin"/> : <Play size={13} fill="currentColor"/>} {t("apps.launch")}</Button></div>
             </div>;
           })}</div> : <Empty title={state.apps.length && query ? t("apps.emptySearch") : t("apps.emptyTitle")} description={state.apps.length && query ? t("apps.emptySearchDetail") : t("apps.emptyDetail")} action={state.apps.length && query ? t("apps.clearSearch") : t("apps.addFirst")} onClick={() => state.apps.length && query ? setQuery("") : showAppEditor()}/>} 
           <div className="help-strip"><div className="help-strip-icon"><Activity size={18}/></div><div><strong>{t("apps.routingTitle")}</strong><p>{t("apps.routingDetail")}</p></div><button onClick={() => setView("about")} className="ml-auto flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[var(--primary)] hover:underline">{t("common.learnMore")} <ArrowRight size={13}/></button></div>
@@ -145,7 +158,7 @@ export default function App() {
             <div className="flex items-start justify-between"><div className="proxy-avatar"><Waypoints size={20}/></div><Badge className="uppercase">{profile.scheme}</Badge></div>
             <h3 className="mt-5 truncate text-[15px] font-semibold text-[var(--foreground)]">{profile.name}</h3>
             <div className="mt-1 font-mono text-[12px] text-[var(--soft-foreground)]">{displayEndpoint(profile)}</div>
-            <div className="mt-5 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-4"><span className={`size-2 rounded-full ${checks[profile.id] === undefined ? "bg-[var(--border-strong)]" : checks[profile.id] ? "bg-[var(--success)]" : "bg-[var(--destructive)]"}`}/><span className="text-[11px] text-[var(--muted-foreground)]">{checks[profile.id] === undefined ? t("proxy.notTested") : checks[profile.id] ? t("proxy.reachable") : t("proxy.unreachable")}</span><div className="ml-auto flex gap-0.5"><Button variant="ghost" size="icon" aria-label={t("proxy.testNamed", { name: profile.name })} title={t("proxy.testPort")} onClick={() => void testProfile(profile)} disabled={checking === profile.id}>{checking === profile.id ? <LoaderCircle size={15} className="animate-spin"/> : <Activity size={15}/>}</Button><Button variant="ghost" size="icon" aria-label={t("proxy.editNamed", { name: profile.name })} onClick={() => showProxyEditor(profile)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" aria-label={t("proxy.deleteNamed", { name: profile.name })} onClick={() => void removeProfile(profile)}><Trash2 size={15}/></Button></div></div>
+            <div className="mt-5 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-4"><span className={`size-2 rounded-full ${checks[profile.id] === undefined ? "bg-[var(--border-strong)]" : checks[profile.id] ? "bg-[var(--success)]" : "bg-[var(--destructive)]"}`}/><span className="text-[11px] text-[var(--muted-foreground)]">{checks[profile.id] === undefined ? t("proxy.notTested") : checks[profile.id] ? t("proxy.reachable") : t("proxy.unreachable")}</span><div className="ml-auto flex gap-0.5"><Button variant="ghost" size="icon" aria-label={t("proxy.testNamed", { name: profile.name })} title={t("proxy.testPort")} onClick={() => void testProfile(profile)} disabled={checking === profile.id}>{checking === profile.id ? <LoaderCircle size={15} className="animate-spin"/> : <Activity size={15}/>}</Button><Button variant="ghost" size="icon" aria-label={t("proxy.editNamed", { name: profile.name })} onClick={() => showProxyEditor(profile)}><Pencil size={15}/></Button><Button variant="ghost" size="icon" aria-label={t("proxy.deleteNamed", { name: profile.name })} onClick={() => askRemoveProfile(profile)}><Trash2 size={15}/></Button></div></div>
           </div>)}</div> : <Empty title={t("proxy.empty")} description={t("proxy.emptyDetail")} action={t("proxy.new")} onClick={() => showProxyEditor()}/>}
           <div className="help-strip"><div className="help-strip-icon"><ArrowDownRight size={18}/></div><div><strong>{t("proxy.existingTitle")}</strong><p>{t("proxy.existingDetail")}</p></div></div>
         </>}
@@ -158,6 +171,7 @@ export default function App() {
     </main>
     <AppEditor open={appEditor.open} initial={appEditor.initial} profiles={state.profiles} onOpenChange={(open) => setAppEditor((prev) => ({ ...prev, open }))} onSave={(entry) => mutate(() => api.saveApp(entry))}/>
     <ProxyEditor open={proxyEditor.open} initial={proxyEditor.initial} onOpenChange={(open) => setProxyEditor((prev) => ({ ...prev, open }))} onSave={(profile) => mutate(() => api.saveProfile(profile))}/>
+    <ConfirmDialog request={confirming} onClose={() => setConfirming(null)}/>
   </div>;
 }
 
