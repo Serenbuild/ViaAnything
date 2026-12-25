@@ -16,31 +16,34 @@ concurrency:
   group: release-draft-${{ github.event.inputs.version }}
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ inputs.version }}
+
 jobs:
-  prepare-macos-arm64:
+  # Runs the code of every dependency, so it can only read the repository.
+  build:
+    name: Test and build macOS arm64
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: macos-latest
     permissions:
-      contents: write
-    env:
-      RELEASE_TAG: ${{ inputs.version }}
-      GH_TOKEN: ${{ github.token }}
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: aarch64-apple-darwin
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
+      # Nothing is restored from earlier runs: a release comes from the locked sources only.
 
-      - name: Verify trusted main, version and release uniqueness
+      - name: Verify trusted main, version and unused tag
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main"
@@ -51,8 +54,7 @@ jobs:
           test "$RELEASE_TAG" = "v$PACKAGE_VERSION"
           test "$PACKAGE_VERSION" = "$TAURI_VERSION"
           test -f "docs/releases/${RELEASE_TAG}.md"
-          # A private repo checkout may deliberately have no persisted Git credentials.
-          # Check tag existence via authenticated GitHub API; fail closed on API errors.
+          # The checkout keeps no Git credentials, so ask the GitHub API; fail closed on errors.
           TAG_HTTP_STATUS="$(curl --fail-with-body --silent --show-error --output /dev/null \
             --write-out '%{http_code}' \
             --header "Authorization: Bearer $GH_TOKEN" \
@@ -63,22 +65,27 @@ jobs:
             200) echo "Refusing to overwrite existing tag: $RELEASE_TAG" >&2; exit 1 ;;
             *) echo "Cannot safely determine tag availability (HTTP $TAG_HTTP_STATUS)." >&2; exit 1 ;;
           esac
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Refusing to overwrite existing release: $RELEASE_TAG" >&2
-            exit 1
-          fi
 
-      - name: Install dependencies and run release contract
+      - name: Install locked dependencies
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          node --version && rustc --version
+
+      - name: Run every test that CI runs
+        run: |
+          npm run test:doctor
+          npm run doctor
           npm run test:release-contract
+          npm run test:macos-installer
+          npm run test:macos-installer-e2e
           npm run typecheck
           npm test
+          npm run prepare:macos
+          npm run test:macos-launch
+          npm run test:rust
 
       - name: Build unsigned macOS Apple Silicon bundles
-        run: |
-          npm run doctor
-          npm run build
+        run: npm run build
 
       - name: Validate bundled application and create user-download assets
         shell: bash
@@ -101,17 +108,56 @@ jobs:
           (cd release-assets && shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
           ls -lh release-assets
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-arm64-unsigned-release-candidate
           path: release-assets/
           retention-days: 14
           if-no-files-found: error
 
-      - name: Create GitHub draft prerelease — do not publish
+  # The only job that can write. It runs no project code and publishes the built files as they are.
+  publish:
+    name: Create the draft
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the release notes of the built commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+
+      - name: Fetch the built files
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: macos-arm64-unsigned-release-candidate
+          path: release-assets/
+
+      - name: Accept only the expected files
         shell: bash
         run: |
           set -euo pipefail
+          cd release-assets
+          PREFIX="ViaAnything_${RELEASE_TAG}_macos_arm64_UNSIGNED"
+          EXPECTED="$(printf '%s\n' "$PREFIX.dmg" "${PREFIX}_app.zip")"
+          test "$(ls -A)" = "$(printf '%s\n' SHA256SUMS.txt "$EXPECTED")"
+          test "$(awk '{print $2}' SHA256SUMS.txt)" = "$EXPECTED"
+          shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Create GitHub draft prerelease — do not publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Drafts are only listed for a token that can write. A failed lookup stops here.
+          RELEASES="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName')"
+          if grep -Fxq -- "$RELEASE_TAG" <<< "$RELEASES"; then
+            echo "Refusing to overwrite existing release: $RELEASE_TAG" >&2
+            exit 1
+          fi
           # A draft must be reviewed and signed/notarized before public distribution.
           gh release create "$RELEASE_TAG" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \

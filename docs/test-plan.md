@@ -15,7 +15,7 @@
 
 ## Manual acceptance on a Mac (required before release)
 
-- [ ] Clone, `npm install`, `npm run dev` opens a stable interactive window.
+- [ ] Clone, `npm ci`, `npm run dev` opens a stable interactive window.
 - [ ] Add/edit/delete profile; state survives quit and restart.
 - [ ] Delete an app and a proxy: nothing is removed until the in-app dialog is confirmed.
 - [ ] Start with a damaged `state.json`: the window opens with the reason and the location of the file; reset keeps the original bytes in `state.damaged-*.json`.

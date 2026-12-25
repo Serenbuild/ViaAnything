@@ -84,7 +84,7 @@ source "$HOME/.cargo/env"
 
 git clone https://github.com/Serenbuild/ViaAnything.git
 cd viaanything
-npm install
+npm ci
 npm run doctor
 npm run dev
 ```
@@ -102,7 +102,7 @@ npm run build
 On an Intel Mac with the same developer tools:
 
 ```bash
-npm install
+npm ci
 rustup target add x86_64-apple-darwin
 npm run build:macos-intel
 npm run verify:macos-intel

@@ -193,8 +193,14 @@ else
   node -e 'if(!require(process.argv[1]).scripts["build:macos-intel"]) process.exit(1)' "$build_dir/package.json" ||
     error 21 INTEL_PREVIEW_UNAVAILABLE "Ref does not provide Intel build script"
 fi
+# Versions from before the lock files choose their indirect dependencies while building.
+npm_install=ci
+if [[ ! -f "$source_dir/package-lock.json" ]]; then
+  npm_install=install
+  log "NOTE: this version has no lock file; its indirect dependencies are not fixed."
+fi
 log "Starting first local build (may take 10–30+ minutes); log: $LOGFILE"
-(cd "$build_dir" && npm install --no-audit --no-fund && npm run "$build_script") 2>&1 | tee "$LOGFILE" ||
+(cd "$build_dir" && npm "$npm_install" --no-audit --no-fund && npm run "$build_script") 2>&1 | tee "$LOGFILE" ||
   error 24 BUILD_FAILED "Tauri failed; inspect log and rerun"
 [[ -d "$bundle/Contents" ]] || error 24 MISSING_APP_BUNDLE "No application bundle"
 helper="$bundle/Contents/Resources/bin/viaanything-macos-helper"

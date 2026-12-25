@@ -14,4 +14,4 @@ When a contributor runs `npm run dev` without Rust's `cargo` available, the Taur
 4. Guard macOS-only builds and Node.js 22+ in a consistent way.
 5. Tests cover missing Cargo, missing Swift toolchain, unsupported Node version, unsupported OS, and a healthy environment.
 6. CI continues to typecheck, test, compile Swift and Rust, and verify the new preflight test in a macOS runner.
-7. No change to the application launch proxy or its security boundaries; no lockfile is pushed until existing contributors with untracked lockfiles can safely reconcile it.
+7. No change to the application launch proxy or its security boundaries; no lockfile is pushed until existing contributors with untracked lockfiles can safely reconcile it. (Replaced by SDD-025: both lock files are committed.)
