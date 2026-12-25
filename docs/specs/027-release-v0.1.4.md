@@ -1,6 +1,6 @@
 # SDD 027 — v0.1.4 unsigned Pre-release
 
-Status: in progress.
+Status: published on 2026-12-25 from 43f4caff484d433c6eb5f08885c99fe667d18e9a.
 
 ## Problem
 
