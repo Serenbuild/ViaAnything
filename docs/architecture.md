@@ -15,7 +15,7 @@ flowchart LR
 
 - **React:** edit and inspect saved state, keyboard navigation, error/empty/loading states; cannot run arbitrary system commands.
 - **Rust:** validates paths, hostnames, ports and profile associations; performs atomic local JSON persistence and TCP reachability; builds explicit env/argv structures.
-- **Swift helper:** small non-sandboxed AppKit executable compiled locally with `xcrun swiftc` and bundled as a resource; accepts only the validated launch plan on stdin; checks running bundle ID; calls `NSWorkspace.shared.openApplication(at:configuration:completionHandler:)` and replies with PID or explicit error.
+- **Swift helper:** small non-sandboxed AppKit executable compiled locally with `xcrun swiftc` and bundled as a resource; accepts only the validated launch plan on stdin; checks running bundle ID; calls `NSWorkspace.shared.openApplication(at:configuration:completionHandler:)` and replies with a PID or an error code.
 - **Proxy client:** external dependency owned by user; ViaAnything never starts, stops or replaces it.
 
 ## Trust boundaries
@@ -31,6 +31,10 @@ flowchart LR
 ### Distribution note
 
 Do not enable App Sandbox: Apple explicitly ignores `NSWorkspace.OpenConfiguration.environment` for sandboxed callers. The helper should be shipped inside the signed app bundle; notarization and hardened runtime compatibility should be validated as a separate release task before public distribution. This app does not install a privileged daemon and does not modify `/etc`, network interfaces or global proxy settings.
+
+### Errors
+
+Rust and the Swift helper report a stable code plus optional technical detail, never a sentence for the user. The UI maps each code to a Chinese and an English explanation that says what to do next (`src-tauri/src/error.rs`, `src/lib/errors.ts`, SDD-022).
 
 ### Data file
 

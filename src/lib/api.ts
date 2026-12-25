@@ -11,7 +11,3 @@ export const api = {
   testProxy: (profile: ProxyProfile) => invokeNative<ProxyCheck>("test_proxy", { profile }),
   launchApp: (id: string) => invokeNative<LaunchResult>("launch_app", { id }),
 };
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

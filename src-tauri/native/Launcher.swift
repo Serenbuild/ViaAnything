@@ -10,9 +10,11 @@ private struct Request: Decodable {
     let arguments: [String]
 }
 
+// `code` is an ErrorCode from src-tauri/src/error.rs; the app translates it.
 private struct Response: Encodable {
-    let pid: Int32?
-    let error: String?
+    var pid: Int32?
+    var code: String?
+    var detail: String?
 }
 
 private func emit(_ result: Response, exitCode: Int32) -> Never {
@@ -27,23 +29,23 @@ private let request: Request
 do {
     request = try JSONDecoder().decode(Request.self, from: FileHandle.standardInput.readDataToEndOfFile())
 } catch {
-    emit(Response(pid: nil, error: "Invalid launch request: \(error.localizedDescription)"), exitCode: 2)
+    emit(Response(code: "helperFailed", detail: error.localizedDescription), exitCode: 2)
 }
 
 let url = URL(fileURLWithPath: request.path)
 var isDirectory: ObjCBool = false
 let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
 guard exists && isDirectory.boolValue && url.pathExtension.lowercased() == "app" else {
-    emit(Response(pid: nil, error: "Select an existing .app bundle."), exitCode: 2)
+    emit(Response(code: "bundleMissing"), exitCode: 2)
 }
 
 guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else {
-    emit(Response(pid: nil, error: "The selected application has no bundle identifier."), exitCode: 2)
+    emit(Response(code: "bundleInvalid"), exitCode: 2)
 }
 
 // A running instance can absorb a new launch and silently ignore proxy settings.
 if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-    emit(Response(pid: nil, error: "This app is already running. Quit it completely, then launch it again with ViaAnything."), exitCode: 3)
+    emit(Response(code: "alreadyRunning"), exitCode: 3)
 }
 
 let configuration = NSWorkspace.OpenConfiguration()
@@ -67,12 +69,12 @@ NSWorkspace.shared.openApplication(at: url, configuration: configuration) { runn
 }
 
 if semaphore.wait(timeout: .now() + 30) == .timedOut {
-    emit(Response(pid: nil, error: "macOS did not confirm the launch within 30 seconds."), exitCode: 4)
+    emit(Response(code: "launchTimeout"), exitCode: 4)
 }
 if let launchError {
-    emit(Response(pid: nil, error: launchError), exitCode: 4)
+    emit(Response(code: "launchRefused", detail: launchError), exitCode: 4)
 }
 guard let launchedPID else {
-    emit(Response(pid: nil, error: "macOS returned no running application."), exitCode: 4)
+    emit(Response(code: "launchRefused", detail: "No running application was returned."), exitCode: 4)
 }
-emit(Response(pid: launchedPID, error: nil), exitCode: 0)
+emit(Response(pid: launchedPID), exitCode: 0)

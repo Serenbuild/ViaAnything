@@ -1,4 +1,5 @@
 import type { AppEntry, ProxyProfile } from "./models";
+import type { MessageKey } from "./translations";
 
 const MAX_NAME = 70;
 /** Counts characters like Rust's `chars()`; `length` would count an emoji twice. */
@@ -28,18 +29,19 @@ export function parseBypass(text: string): string[] {
   return text.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-export function validateProfile(profile: ProxyProfile): string | null {
-  if (!validName(profile.name)) return "Enter a profile name (up to 70 characters).";
-  if (!isValidHost(profile.host)) return "Enter a hostname or IP without a protocol or port.";
-  if (!Number.isInteger(profile.port) || profile.port < 1 || profile.port > 65535) return "Port must be between 1 and 65535.";
-  if (profile.bypass.some((item) => !item.trim() || /[,;\s]/.test(item))) return "Bypass hosts cannot contain whitespace, commas or semicolons.";
+/** Returns the key of the message to show, or null when the profile is valid. */
+export function validateProfile(profile: ProxyProfile): MessageKey | null {
+  if (!validName(profile.name)) return "validation.profileName";
+  if (!isValidHost(profile.host)) return "validation.profileHost";
+  if (!Number.isInteger(profile.port) || profile.port < 1 || profile.port > 65535) return "validation.profilePort";
+  if (profile.bypass.some((item) => !item.trim() || /[,;\s]/.test(item))) return "validation.bypass";
   return null;
 }
 
-export function validateApp(entry: AppEntry): string | null {
-  if (!validName(entry.name)) return "Enter an application name (up to 70 characters).";
-  if (!entry.appPath.startsWith("/") || !entry.appPath.endsWith(".app")) return "Choose a macOS .app bundle.";
-  if (!entry.profileId) return "Choose a proxy profile.";
+export function validateApp(entry: AppEntry): MessageKey | null {
+  if (!validName(entry.name)) return "validation.appName";
+  if (!entry.appPath.startsWith("/") || !entry.appPath.endsWith(".app")) return "validation.appPath";
+  if (!entry.profileId) return "validation.appProfile";
   return null;
 }
 

@@ -1,4 +1,5 @@
 mod commands;
+mod error;
 mod launch;
 mod model;
 mod proxy;

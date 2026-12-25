@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, net::{TcpStream, ToSocketAddrs}, time::{Duration, Instant}};
 use serde::Serialize;
 
-use crate::model::{LaunchMode, ProxyProfile, ProxyScheme, validate_profile};
+use crate::{error::{AppError, ErrorCode}, model::{LaunchMode, ProxyProfile, ProxyScheme, validate_profile}};
 
 #[derive(Debug)]
 pub struct LaunchPlan {
@@ -14,7 +14,6 @@ pub struct LaunchPlan {
 pub struct ProxyCheck {
     pub reachable: bool,
     pub latency_ms: Option<u128>,
-    pub message: String,
 }
 
 fn host_for_url(host: &str) -> String {
@@ -26,12 +25,15 @@ fn host_for_url(host: &str) -> String {
     }
 }
 
-pub fn build_launch_plan(profile: &ProxyProfile, mode: &LaunchMode) -> Result<LaunchPlan, String> {
+pub fn address(profile: &ProxyProfile) -> String {
+    format!("{}:{}", host_for_url(&profile.host), profile.port)
+}
+
+pub fn build_launch_plan(profile: &ProxyProfile, mode: &LaunchMode) -> Result<LaunchPlan, AppError> {
     validate_profile(profile)?;
     let mut environment = BTreeMap::new();
     let mut arguments = Vec::new();
-    let host = host_for_url(&profile.host);
-    let address = format!("{host}:{}", profile.port);
+    let address = address(profile);
 
     if matches!(mode, LaunchMode::Environment | LaunchMode::Combined) {
         // socks5h requests remote DNS resolution for clients that honor ALL_PROXY.
@@ -56,26 +58,19 @@ pub fn build_launch_plan(profile: &ProxyProfile, mode: &LaunchMode) -> Result<La
     Ok(LaunchPlan { environment, arguments })
 }
 
-pub fn check_proxy(profile: &ProxyProfile) -> Result<ProxyCheck, String> {
+/// Only measures whether the TCP port accepts a connection: not authentication, routing or the exit IP.
+pub fn check_proxy(profile: &ProxyProfile) -> Result<ProxyCheck, AppError> {
     validate_profile(profile)?;
     let host = profile.host.trim().trim_start_matches('[').trim_end_matches(']');
     let addresses = (host, profile.port).to_socket_addrs()
-        .map_err(|e| format!("Could not resolve proxy hostname: {e}"))?;
+        .map_err(|e| ErrorCode::ProxyHostUnresolved.with(e))?;
     let started = Instant::now();
     for address in addresses {
         if TcpStream::connect_timeout(&address, Duration::from_millis(800)).is_ok() {
-            return Ok(ProxyCheck {
-                reachable: true,
-                latency_ms: Some(started.elapsed().as_millis()),
-                message: "TCP port reachable. This does not verify proxy authentication, routing or exit IP.".into(),
-            });
+            return Ok(ProxyCheck { reachable: true, latency_ms: Some(started.elapsed().as_millis()) });
         }
     }
-    Ok(ProxyCheck {
-        reachable: false,
-        latency_ms: None,
-        message: "Could not reach this TCP port. Confirm your proxy client is running and listening.".into(),
-    })
+    Ok(ProxyCheck { reachable: false, latency_ms: None })
 }
 
 #[cfg(test)]
@@ -84,6 +79,16 @@ mod tests {
     use crate::model::AppState;
 
     fn profile() -> ProxyProfile { AppState::default().profiles.remove(0) }
+
+    #[test]
+    fn port_check_tells_open_and_closed_ports_apart() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut profile = profile();
+        profile.port = listener.local_addr().unwrap().port();
+        assert!(check_proxy(&profile).unwrap().reachable);
+        drop(listener);
+        assert!(!check_proxy(&profile).unwrap().reachable);
+    }
 
     #[test]
     fn http_environment_exports_both_cases_and_bypass() {

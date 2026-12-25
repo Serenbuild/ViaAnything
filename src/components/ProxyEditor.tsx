@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Check, LoaderCircle, Radio } from "lucide-react";
 import { toast } from "sonner";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { ProxyProfile, ProxyScheme } from "@/lib/models";
 import { parseBypass, validateProfile } from "@/lib/validation";
 import { useI18n } from "@/lib/i18n";
-import { translatedValidationError } from "@/lib/validationI18n";
+import { toastError } from "@/components/errorToast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -32,23 +32,23 @@ export function ProxyEditor({ open, initial, onOpenChange, onSave }: Props) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const profile = draft();
-    const error = validateProfile(profile);
-    if (error) return toast.error(translatedValidationError(error, t));
+    const problem = validateProfile(profile);
+    if (problem) return toast.error(t(problem));
     setBusy(true);
     try { await onSave(profile); onOpenChange(false); toast.success(t("proxyForm.saved")); }
-    catch (error) { toast.error(errorMessage(error)); }
+    catch (error) { toastError(error, t); }
     finally { setBusy(false); }
   }
   async function test() {
     const profile = draft();
-    const error = validateProfile(profile);
-    if (error) return toast.error(translatedValidationError(error, t));
+    const problem = validateProfile(profile);
+    if (problem) return toast.error(t(problem));
     setTesting(true);
     try {
       const result = await api.testProxy(profile);
-      if (result.reachable) toast.success(t("proxyForm.portOk", { latency: result.latencyMs ?? "—" }), { description: result.message });
-      else toast.error(t("proxyForm.portFail"), { description: result.message });
-    } catch (error) { toast.error(errorMessage(error)); }
+      if (result.reachable) toast.success(t("proxyForm.portOk", { latency: result.latencyMs ?? "—" }), { description: t("proxy.reachableDetail") });
+      else toast.error(t("proxyForm.portFail"), { description: t("proxy.unreachableDetail"), duration: 12000 });
+    } catch (error) { toastError(error, t); }
     finally { setTesting(false); }
   }
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent>

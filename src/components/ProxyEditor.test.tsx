@@ -7,7 +7,7 @@ import type { ProxyProfile } from "@/lib/models";
 import { ProxyEditor } from "./ProxyEditor";
 
 const profile: ProxyProfile = { id: "p", name: "Local", scheme: "http", host: "127.0.0.1", port: 7890, bypass: ["localhost"] };
-const backend = vi.fn(async () => ({ reachable: true, latencyMs: 1, message: "ok" }));
+const backend = vi.fn(async () => ({ reachable: true, latencyMs: 1 }));
 
 beforeEach(() => {
   backend.mockClear();

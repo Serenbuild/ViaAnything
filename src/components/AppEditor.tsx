@@ -2,16 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { open as selectFile } from "@tauri-apps/plugin-dialog";
 import { ArrowRight, AppWindow, FolderOpen, LoaderCircle, Info } from "lucide-react";
 import { toast } from "sonner";
-import { errorMessage } from "@/lib/api";
 import type { AppEntry, LaunchMode, ProxyProfile } from "@/lib/models";
 import { appDisplayName, validateApp } from "@/lib/validation";
 import { applicationPickerOptions } from "@/lib/applicationPicker";
 import { useI18n } from "@/lib/i18n";
-import { translatedValidationError } from "@/lib/validationI18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FormSelect } from "@/components/ui/select";
+import { toastError } from "./errorToast";
 import { Field } from "./ProxyEditor";
 import { LaunchModeRadioGroup } from "./LaunchModeRadioGroup";
 
@@ -33,15 +32,15 @@ export function AppEditor({ open, initial, profiles, onOpenChange, onSave }: Pro
     try {
       const selected = await selectFile(applicationPickerOptions(t("appForm.browse")));
       if (typeof selected === "string") setForm((prev) => ({ ...prev, appPath: selected, name: prev.name || appDisplayName(selected) }));
-    } catch (error) { toast.error(errorMessage(error)); }
+    } catch (error) { toastError(error, t); }
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const error = validateApp(form);
-    if (error) return toast.error(translatedValidationError(error, t));
+    const problem = validateApp(form);
+    if (problem) return toast.error(t(problem));
     setBusy(true);
     try { await onSave({ ...form, name: form.name.trim() }); onOpenChange(false); toast.success(t("appForm.saved")); }
-    catch (error) { toast.error(errorMessage(error)); }
+    catch (error) { toastError(error, t); }
     finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={onOpenChange}>

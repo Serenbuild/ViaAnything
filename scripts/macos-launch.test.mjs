@@ -51,3 +51,34 @@ for (const [mode, environment, arguments_] of [
     await new Promise(resolve => setTimeout(resolve, 1100));
   });
 }
+
+const plist = (identifier) => `<?xml version="1.0"?><plist version="1.0"><dict>${identifier ? `<key>CFBundleIdentifier</key><string>${identifier}</string>` : ""}<key>CFBundleExecutable</key><string>probe</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`;
+function bundleWith(name, identifier) {
+  const bundle = join(root, `${name}.app`);
+  mkdirSync(join(bundle, "Contents/MacOS"), { recursive: true });
+  copyFileSync(join(root, "probe"), join(bundle, "Contents/MacOS/probe"));
+  writeFileSync(join(bundle, "Contents/Info.plist"), plist(identifier));
+  return bundle;
+}
+const ask = (input) => spawnSync(join(root, "helper"), [], { input, encoding: "utf8", timeout: 35000 });
+const request = (path) => JSON.stringify({ path, environment: {}, arguments: [join(root, "failure.json")] });
+
+test("failures carry the codes that the app translates", { skip: process.platform !== "darwin" }, async () => {
+  for (const [input, status, code] of [
+    ["not json", 2, "helperFailed"],
+    [request(join(root, "missing.app")), 2, "bundleMissing"],
+    [request(bundleWith("anonymous", null)), 2, "bundleInvalid"],
+  ]) {
+    const result = ask(input);
+    assert.equal(result.status, status, result.stdout);
+    assert.equal(JSON.parse(result.stdout).code, code);
+  }
+
+  const running = request(bundleWith("running", `dev.viaanything.test.running.${process.pid}`));
+  const first = ask(running);
+  assert.equal(first.status, 0, first.stdout);
+  const second = ask(running);
+  assert.equal(second.status, 3, second.stdout);
+  assert.equal(JSON.parse(second.stdout).code, "alreadyRunning");
+  await new Promise(resolve => setTimeout(resolve, 1500));
+});

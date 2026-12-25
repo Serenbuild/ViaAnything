@@ -5,7 +5,8 @@ import {
   Command, ExternalLink, Globe2, LayoutGrid, LoaderCircle, LockKeyhole,
   Pencil, Play, Plus, Radio, Search, Settings2, ShieldCheck, Sparkles, Trash2, Waypoints,
 } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
+import { describeError } from "@/lib/errors";
 import { isNativeBridgeUnavailableError } from "@/lib/nativeBridge";
 import type { AppEntry, AppState, ProxyProfile } from "@/lib/models";
 import { displayEndpoint } from "@/lib/validation";
@@ -18,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { AppEditor } from "@/components/AppEditor";
 import { ProxyEditor } from "@/components/ProxyEditor";
+import { toastError } from "@/components/errorToast";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 
 const DEFAULT_DATA: AppState = { schemaVersion: 1, profiles: [], apps: [] };
@@ -31,7 +33,7 @@ export default function App() {
   const [appEditor, setAppEditor] = useState<{ open: boolean; initial: AppEntry | null }>({ open: false, initial: null });
   const [proxyEditor, setProxyEditor] = useState<{ open: boolean; initial: ProxyProfile | null }>({ open: false, initial: null });
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<{ kind: "runtime" | "backend"; detail: string } | null>(null);
+  const [loadError, setLoadError] = useState<{ error: unknown } | null>(null);
   const [launching, setLaunching] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -39,7 +41,7 @@ export default function App() {
 
   const reload = useCallback(async () => {
     try { setState(await api.loadState()); setLoadError(null); }
-    catch (error) { setLoadError({ kind: isNativeBridgeUnavailableError(error) ? "runtime" : "backend", detail: errorMessage(error) }); }
+    catch (error) { setLoadError({ error }); }
     finally { setLoading(false); }
   }, []);
 
@@ -63,17 +65,17 @@ export default function App() {
 
   async function mutate(work: () => Promise<AppState>) { setState(await work()); }
   async function removeApp(entry: AppEntry) {
-    try { await mutate(() => api.deleteApp(entry.id)); toast.success(t("apps.removed")); } catch (error) { toast.error(errorMessage(error)); }
+    try { await mutate(() => api.deleteApp(entry.id)); toast.success(t("apps.removed")); } catch (error) { toastError(error, t); }
   }
   async function removeProfile(profile: ProxyProfile) {
-    try { await mutate(() => api.deleteProfile(profile.id)); toast.success(t("proxy.removed")); } catch (error) { toast.error(errorMessage(error)); }
+    try { await mutate(() => api.deleteProfile(profile.id)); toast.success(t("proxy.removed")); } catch (error) { toastError(error, t); }
   }
   async function resetSettings() {
     try {
       const { state: next, backup } = await api.resetSettings();
       setState(next); setLoadError(null);
       toast.success(t("status.resetDone"), backup ? { description: t("status.resetBackup", { path: backup }), duration: 12000 } : undefined);
-    } catch (error) { toast.error(errorMessage(error)); }
+    } catch (error) { toastError(error, t); }
   }
   const askRemoveApp = (entry: AppEntry) => setConfirming({ title: t("apps.removeNamed", { name: entry.name }), description: t("apps.removeConfirm", { name: entry.name }), action: t("common.remove"), run: () => removeApp(entry) });
   const askRemoveProfile = (profile: ProxyProfile) => setConfirming({ title: t("proxy.deleteNamed", { name: profile.name }), description: t("proxy.removeConfirm", { name: profile.name }), action: t("common.delete"), run: () => removeProfile(profile) });
@@ -82,8 +84,8 @@ export default function App() {
     setLaunching(entry.id);
     try {
       const result = await api.launchApp(entry.id);
-      toast.success(t("apps.launched", { name: entry.name }), { description: t("apps.launchedDetail", { pid: result.pid, message: result.message }), duration: 6500 });
-    } catch (error) { toast.error(t("apps.launchFailed", { name: entry.name }), { description: errorMessage(error), duration: 6500 }); }
+      toast.success(t("apps.launched", { name: entry.name }), { description: t("apps.launchedDetail", { pid: result.pid }), duration: 6500 });
+    } catch (error) { toastError(error, t, t("apps.launchFailed", { name: entry.name })); }
     finally { setLaunching(null); }
   }
   async function testProfile(profile: ProxyProfile) {
@@ -91,11 +93,15 @@ export default function App() {
     try {
       const result = await api.testProxy(profile);
       setChecks((old) => ({ ...old, [profile.id]: result.reachable }));
-      if (result.reachable) toast.success(t("proxy.portReachable", { name: profile.name }), { description: result.message });
-      else toast.error(t("proxy.offline", { name: profile.name }), { description: result.message });
-    } catch (error) { toast.error(errorMessage(error)); }
+      if (result.reachable) toast.success(t("proxy.portReachable", { name: profile.name }), { description: t("proxy.reachableDetail") });
+      else toast.error(t("proxy.offline", { name: profile.name }), { description: t("proxy.unreachableDetail"), duration: 12000 });
+    } catch (error) { toastError(error, t); }
     finally { setChecking(null); }
   }
+
+  const runtimeMissing = loadError !== null && isNativeBridgeUnavailableError(loadError.error);
+  // Described while rendering, so an open banner follows the language switch.
+  const loadProblem = loadError && describeError(loadError.error, t);
 
   const showAppEditor = (initial: AppEntry | null = null) => setAppEditor({ open: true, initial });
   const showProxyEditor = (initial: ProxyProfile | null = null) => setProxyEditor({ open: true, initial });
@@ -123,16 +129,16 @@ export default function App() {
         <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted-foreground)]"><span className="size-1.5 rounded-full bg-[var(--success)]"/> {t("nav.local")}</div>
       </div></header>
       <div className="main-content">
-        {loadError && <div role="alert" className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-[var(--destructive)] bg-[var(--destructive-subtle)] p-4 text-sm text-[var(--destructive)]">
-          <div className="min-w-0">
-            <strong>{t(loadError.kind === "runtime" ? "status.runtimeTitle" : "status.loadError")}</strong>
-            {loadError.kind === "runtime"
-              ? <p className="mt-2 max-w-[680px] leading-relaxed">{t("status.runtimeHint")}</p>
-              : <><span className="ml-2 break-words">{loadError.detail}</span><p className="mt-2 max-w-[680px] leading-relaxed">{t("status.loadErrorHint")}</p></>}
+        {loadProblem && <div role="alert" className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-[var(--destructive)] bg-[var(--destructive-subtle)] p-4 text-sm text-[var(--destructive)]">
+          <div className="min-w-0 max-w-[680px] space-y-2 leading-relaxed">
+            <strong>{t(runtimeMissing ? "status.runtimeTitle" : "status.loadError")}</strong>
+            <p>{loadProblem.message}</p>
+            {!runtimeMissing && <p>{t("status.loadErrorHint")}</p>}
+            {loadProblem.detail && <p className="break-words text-[12px]">{t("error.detail", { detail: loadProblem.detail })}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button variant="secondary" size="sm" onClick={() => void reload()}>{t("common.retry")}</Button>
-            {loadError.kind === "backend" && <Button variant="secondary" size="sm" onClick={askReset}>{t("status.reset")}</Button>}
+            {!runtimeMissing && <Button variant="secondary" size="sm" onClick={askReset}>{t("status.reset")}</Button>}
           </div>
         </div>}
         {!loadError && view === "apps" && <>

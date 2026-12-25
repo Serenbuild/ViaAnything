@@ -50,7 +50,7 @@ Review the [installer source](scripts/install-macos.sh) before executing remote 
 - **Native process launching:** Rust validates requests; macOS uses Swift/AppKit LaunchServices.
 - **Safer defaults:** refuse to launch when a proxy TCP port is unreachable; isolate inherited proxy environment; guard against silently reusing an already-running target.
 - **Local-first:** versioned on-device JSON settings; no account and no telemetry. If the settings file is damaged, the app says so and can back it up before resetting.
-- **Bilingual and efficient:** persistent 简体中文 / English selection; Mac shortcuts `⌘ K` to search and `⌘ N` to add an app.
+- **Bilingual and efficient:** persistent 简体中文 / English selection; errors explain in either language what to do next; Mac shortcuts `⌘ K` to search and `⌘ N` to add an app.
 
 ## Everyday use
 

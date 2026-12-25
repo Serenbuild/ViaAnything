@@ -29,10 +29,9 @@ export interface ResetResult { state: AppState; backup: string | null }
 export interface ProxyCheck {
   reachable: boolean;
   latencyMs: number | null;
-  message: string;
 }
 
-export interface LaunchResult { pid: number; message: string }
+export interface LaunchResult { pid: number }
 
 export const MODE_LABELS: Record<LaunchMode, string> = {
   environment: "Environment",

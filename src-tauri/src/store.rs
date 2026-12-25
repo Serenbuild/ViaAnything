@@ -1,39 +1,45 @@
 use std::{fs, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}, time::{SystemTime, UNIX_EPOCH}};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::model::AppState;
+use crate::{error::{AppError, ErrorCode}, model::AppState};
 
 /// Bundle identifier used before the rename; its settings are copied once, never changed.
 const LEGACY_IDENTIFIER: &str = "dev.serenbuild.launchanything";
 
-fn migrate_legacy_settings(config_dir: &Path) -> Result<(), String> {
+fn migrate_legacy_settings(config_dir: &Path) -> Result<(), AppError> {
     let target = config_dir.join("state.json");
     let Some(root) = config_dir.parent() else { return Ok(()) };
     let source = root.join(LEGACY_IDENTIFIER).join("state.json");
     if target.exists() || !source.is_file() {
         return Ok(());
     }
-    let fail = |e: std::io::Error| format!("Cannot migrate settings; the originals are untouched: {e}");
+    let fail = |e: std::io::Error| ErrorCode::MigrationFailed.with(e);
     fs::create_dir_all(config_dir).map_err(fail)?;
     let temp = config_dir.join("state.json.tmp");
     fs::copy(&source, &temp).map_err(fail)?;
     fs::rename(&temp, &target).map_err(fail)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SchemaVersion { schema_version: u32 }
+
 /// Reads the settings, or the defaults when none were saved yet. Never writes to an existing file.
-fn load(config_dir: &Path) -> Result<AppState, String> {
+fn load(config_dir: &Path) -> Result<AppState, AppError> {
     migrate_legacy_settings(config_dir)?;
     let path = config_dir.join("state.json");
     if !path.exists() {
         return Ok(AppState::default());
     }
-    let raw = fs::read_to_string(&path).map_err(|e| format!("Cannot read settings: {e}"))?;
-    let loaded: AppState = serde_json::from_str(&raw)
-        .map_err(|e| format!("Settings are damaged; original file was preserved: {e}"))?;
-    if loaded.schema_version != 1 {
-        return Err("Unsupported settings format. Your settings were not changed.".into());
+    let raw = fs::read(&path).map_err(|e| ErrorCode::SettingsUnreadable.with(e))?;
+    let damaged = |e: serde_json::Error| ErrorCode::SettingsDamaged.with(e);
+    // The version first: a newer format may not fit the current structure at all.
+    let version: SchemaVersion = serde_json::from_slice(&raw).map_err(damaged)?;
+    if version.schema_version != 1 {
+        return Err(ErrorCode::SettingsUnsupported.with(format!("schemaVersion {}", version.schema_version)));
     }
+    let loaded = serde_json::from_slice(&raw).map_err(damaged)?;
     Ok(loaded)
 }
 
@@ -49,7 +55,7 @@ pub struct AppStore {
     config_dir: PathBuf,
     /// A load error is kept here so the window can open and explain it. Until it is resolved,
     /// nothing is written, so the file on disk stays as it was.
-    state: Mutex<Result<AppState, String>>,
+    state: Mutex<Result<AppState, AppError>>,
 }
 
 impl AppStore {
@@ -58,16 +64,16 @@ impl AppStore {
         Self { config_dir, state }
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, Result<AppState, String>>, String> {
-        self.state.lock().map_err(|_| "Settings lock failed.".into())
+    fn lock(&self) -> Result<MutexGuard<'_, Result<AppState, AppError>>, AppError> {
+        self.state.lock().map_err(|e| ErrorCode::Internal.with(e))
     }
 
-    pub fn snapshot(&self) -> Result<AppState, String> {
+    pub fn snapshot(&self) -> Result<AppState, AppError> {
         self.lock()?.clone()
     }
 
     /// Like `snapshot`, but reads the file again if it could not be loaded before.
-    pub fn load(&self) -> Result<AppState, String> {
+    pub fn load(&self) -> Result<AppState, AppError> {
         let mut guard = self.lock()?;
         if guard.is_err() {
             *guard = load(&self.config_dir);
@@ -75,7 +81,7 @@ impl AppStore {
         guard.clone()
     }
 
-    pub fn update(&self, edit: impl FnOnce(&mut AppState) -> Result<(), String>) -> Result<AppState, String> {
+    pub fn update(&self, edit: impl FnOnce(&mut AppState) -> Result<(), AppError>) -> Result<AppState, AppError> {
         let mut guard = self.lock()?;
         let mut next = guard.clone()?;
         edit(&mut next)?;
@@ -85,12 +91,12 @@ impl AppStore {
     }
 
     /// Replaces settings that cannot be loaded with the defaults, after copying them aside.
-    pub fn reset(&self) -> Result<ResetResult, String> {
+    pub fn reset(&self) -> Result<ResetResult, AppError> {
         let mut guard = self.lock()?;
         if guard.is_ok() {
-            return Err("Settings are loaded correctly; nothing was reset.".into());
+            return Err(ErrorCode::SettingsHealthy.into());
         }
-        let backup = self.back_up().map_err(|e| format!("Cannot back up settings; nothing was changed: {e}"))?;
+        let backup = self.back_up().map_err(|e| ErrorCode::SettingsNotBackedUp.with(e))?;
         let state = AppState::default();
         self.write(&state)?;
         *guard = Ok(state.clone());
@@ -112,12 +118,13 @@ impl AppStore {
         Ok(Some(backup))
     }
 
-    fn write(&self, state: &AppState) -> Result<(), String> {
-        let bytes = serde_json::to_vec_pretty(state).map_err(|e| e.to_string())?;
-        fs::create_dir_all(&self.config_dir).map_err(|e| format!("Cannot create settings directory: {e}"))?;
+    fn write(&self, state: &AppState) -> Result<(), AppError> {
+        let bytes = serde_json::to_vec_pretty(state).map_err(|e| ErrorCode::Internal.with(e))?;
+        let fail = |e: std::io::Error| ErrorCode::SettingsNotSaved.with(e);
+        fs::create_dir_all(&self.config_dir).map_err(fail)?;
         let temp = self.config_dir.join("state.json.tmp");
-        fs::write(&temp, &bytes).map_err(|e| format!("Cannot save settings: {e}"))?;
-        fs::rename(&temp, self.config_dir.join("state.json")).map_err(|e| format!("Cannot commit settings: {e}"))
+        fs::write(&temp, &bytes).map_err(fail)?;
+        fs::rename(&temp, self.config_dir.join("state.json")).map_err(fail)
     }
 }
 
@@ -172,7 +179,7 @@ mod tests {
     }
 
     const DAMAGED: &str = "{ \"schemaVersion\": 1, \"profiles\": [";
-    const NEWER: &str = r#"{"schemaVersion":2,"profiles":[],"apps":[]}"#;
+    const NEWER: &str = r#"{"schemaVersion":2,"workspaces":[]}"#;
     const REPAIRED: &str = r#"{"schemaVersion":1,"profiles":[],"apps":[]}"#;
 
     fn files(dir: &Path) -> Vec<String> {
@@ -183,15 +190,19 @@ mod tests {
 
     #[test]
     fn unreadable_settings_open_with_an_error_and_block_every_write() {
-        for (name, raw) in [("damaged", DAMAGED), ("newer", NEWER), ("empty", "")] {
+        for (name, raw, code) in [
+            ("damaged", DAMAGED, ErrorCode::SettingsDamaged),
+            ("empty", "", ErrorCode::SettingsDamaged),
+            ("newer", NEWER, ErrorCode::SettingsUnsupported),
+        ] {
             let dir = config_root(name).join("app");
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join("state.json"), raw).unwrap();
 
             let store = AppStore::open(dir.clone());
 
-            assert!(store.snapshot().is_err());
-            assert!(store.load().is_err());
+            assert_eq!(store.snapshot().unwrap_err().code, code);
+            assert_eq!(store.load().unwrap_err().code, code);
             assert!(store.update(|_| panic!("must not edit unloaded settings")).is_err());
             assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), raw);
             assert_eq!(files(&dir), ["state.json"]);
@@ -239,7 +250,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("state.json"), REPAIRED).unwrap();
 
-        assert!(AppStore::open(dir.clone()).reset().is_err());
+        assert_eq!(AppStore::open(dir.clone()).reset().unwrap_err().code, ErrorCode::SettingsHealthy);
 
         assert_eq!(fs::read_to_string(dir.join("state.json")).unwrap(), REPAIRED);
         assert_eq!(files(&dir), ["state.json"]);
@@ -253,10 +264,10 @@ mod tests {
         fs::create_dir_all(dir.join("state.json")).unwrap();
         let store = AppStore::open(dir.clone());
 
-        assert!(store.reset().unwrap_err().contains("nothing was changed"));
+        assert_eq!(store.reset().unwrap_err().code, ErrorCode::SettingsNotBackedUp);
 
         assert!(dir.join("state.json").is_dir());
-        assert!(store.snapshot().is_err());
+        assert_eq!(store.snapshot().unwrap_err().code, ErrorCode::SettingsUnreadable);
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 
@@ -269,11 +280,26 @@ mod tests {
         fs::write(&dir, "a file where the directory belongs").unwrap();
 
         let store = AppStore::open(dir.clone());
-        assert!(store.snapshot().unwrap_err().contains("Cannot migrate settings"));
+        assert_eq!(store.snapshot().unwrap_err().code, ErrorCode::MigrationFailed);
 
         fs::remove_file(&dir).unwrap();
         assert!(store.load().unwrap().profiles.is_empty());
         assert_eq!(fs::read_to_string(&old).unwrap(), REPAIRED);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_and_keeps_the_previous_state() {
+        let dir = config_root("unwritable").join("app");
+        fs::create_dir_all(&dir).unwrap();
+        let store = AppStore::open(dir.clone());
+        // A directory in place of the temporary file blocks the write.
+        fs::create_dir(dir.join("state.json.tmp")).unwrap();
+
+        let result = store.update(|state| { state.profiles.clear(); Ok(()) });
+
+        assert_eq!(result.unwrap_err().code, ErrorCode::SettingsNotSaved);
+        assert_eq!(store.snapshot().unwrap().profiles.len(), 1);
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 }

@@ -6,6 +6,7 @@
 |---|---|---|
 | TS validation and helper formatting | `npm test` | Port, host, bypass, absolute `.app` path, display output. |
 | Rendered UI behavior | `npm test` | Confirmation before deleting, settings recovery and the bypass field, in jsdom with a mocked IPC bridge. |
+| Translated errors | `npm test`, `npm run test:rust`, `npm run test:macos-launch` | Same codes in Rust, TypeScript and the Swift helper; every code explained in both languages. |
 | TS strict types | `npm run typecheck` | Props, JSON DTOs, state flow. |
 | Rust pure unit tests | `npm run test:rust` | Unreadable settings, reset backups, legacy migration, SSRF-like host/path rejection, launch args and SOCKS5 DNS notation. |
 | macOS helper compile | `npm run prepare:macos` | Swift/AppKit compile + app icons. |
@@ -18,6 +19,7 @@
 - [ ] Add/edit/delete profile; state survives quit and restart.
 - [ ] Delete an app and a proxy: nothing is removed until the in-app dialog is confirmed.
 - [ ] Start with a damaged `state.json`: the window opens with the reason; reset keeps the original bytes in `state.damaged-*.json`.
+- [ ] In Chinese and in English: launch with the proxy stopped, and launch an app that is already running; each message says what to do next.
 - [ ] Choose `.app` using native file chooser; if app bundles appear as directories, enter absolute path manually.
 - [ ] Add/edit/remove app; original `.app` remains untouched.
 - [ ] Start local HTTP test proxy, test TCP endpoint, launch an env-aware app; confirm PID.
