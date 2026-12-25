@@ -119,6 +119,7 @@ npm run test:release-contract
 npm run typecheck
 npm test
 npm run test:rust
+npm run lint:rust
 npm run prepare:macos
 npm run test:macos-launch
 npm run build
