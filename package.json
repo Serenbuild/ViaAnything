@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
-    "build": "tauri build",
+    "build": "tauri build -- --locked",
     "web:dev": "npm run prepare:macos && vite --host 127.0.0.1",
     "web:build": "npm run prepare:macos && tsc --noEmit && vite build",
     "prepare:macos": "bash scripts/prepare-macos.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:rust": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
+    "lint:rust": "cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings",
     "doctor": "node scripts/doctor.mjs",
     "predev": "npm run doctor",
     "prebuild": "npm run doctor",
@@ -22,7 +23,7 @@
     "test:macos-installer": "node --test scripts/install-macos.test.mjs",
     "test:macos-installer-e2e": "node --test scripts/install-macos.e2e.test.mjs",
     "prebuild:macos-intel": "npm run doctor",
-    "build:macos-intel": "VIAANYTHING_MACOS_ARCH=x86_64 tauri build --target x86_64-apple-darwin",
+    "build:macos-intel": "VIAANYTHING_MACOS_ARCH=x86_64 tauri build --target x86_64-apple-darwin -- --locked",
     "test:intel-contract": "node --test scripts/intel-build.test.mjs",
     "verify:macos-intel": "bash scripts/verify-macos-architecture.sh x86_64"
   },
@@ -42,16 +43,20 @@
     "@radix-ui/react-radio-group": "1.3.8"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.1.12",
+    "@tailwindcss/vite": "4.1.18",
     "@tauri-apps/cli": "2.12.2",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
     "@types/node": "22.18.0",
     "@types/react": "19.1.10",
     "@types/react-dom": "19.1.7",
     "@vitejs/plugin-react": "4.7.0",
+    "jsdom": "31.3.0",
     "typescript": "5.9.2",
-    "vite": "7.1.3",
-    "vitest": "3.2.4",
-    "tailwindcss": "4.1.12"
+    "vite": "7.3.8",
+    "vitest": "5.1.2",
+    "tailwindcss": "4.1.18"
   },
   "overrides": {
     "rollup": "4.62.3"

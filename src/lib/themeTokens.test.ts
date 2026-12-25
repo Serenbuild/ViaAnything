@@ -33,6 +33,18 @@ describe("semantic three-theme design contract", () => {
     expect(contrast("#FFFFFF","#D1244F")).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#FAFAFA","#09090B")).toBeGreaterThanOrEqual(4.5);
   });
+  it("keeps all three levels of secondary text readable on every surface they are used on", () => {
+    for (const selector of [":root {", ':root[data-theme="parasol"] {', ':root[data-theme="monochrome"] {']) {
+      const block = css.slice(css.indexOf(selector)).split("}")[0];
+      const color = (name: string) => block.match(new RegExp(`--${name}: ?(#[0-9a-fA-F]{6})`))![1];
+      for (const text of ["muted-foreground", "soft-foreground", "faint-foreground"]) {
+        for (const surface of ["background", "card", "popover", "primary-subtle", "surface-tinted", "surface-hover"]) {
+          expect(contrast(color(text), color(surface)), `${selector} ${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      expect(contrast(color("muted-foreground"), color("secondary"))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it("does not ship rose-specific button shadows across other skins", () => {
     expect(buttons).toContain("theme-primary-button");
     expect(buttons).not.toContain("rgba(209,36,79");

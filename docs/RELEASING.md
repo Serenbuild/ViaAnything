@@ -18,11 +18,32 @@ macOS Apple Silicon 用户可选择[官方源码安装脚本](../scripts/install
 
 1. 先将 README、发布规格和 `.github/workflows/release-draft.yml` 合并到 `main`，等待仓库的常规 CI 通过。
 2. GitHub → **Actions** → **Prepare macOS release draft** → **Run workflow**。
-3. 选择 `main`、填写版本标签 `v<版本号>`（须与 package/Tauri 版本一致，并已有 `docs/releases/v<版本号>.md`），执行。工作流检查标签、package/Tauri 版本、运行架构，再编译应用。
-4. 自动生成 `ViaAnything_v<版本号>_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，上传临时 Artifact，并创建一个 **Draft + prerelease**（仅维护者可审核的草稿）。
+3. 选择 `main`、填写版本标签 `v<版本号>`（须与 package/Tauri 版本一致，并已有 `docs/releases/v<版本号>.md`），执行。工作流分成两个任务：
+   - `build` 只有读取权限。它检查标签、package/Tauri 版本和运行架构，按锁文件安装依赖，跑完 CI 的全部测试，再编译应用并上传临时 Artifact。
+   - `publish` 有写入权限，但不运行项目代码和依赖。它核对文件名与 SHA-256，再创建草稿。
+4. 得到 `ViaAnything_v<版本号>_macos_arm64_UNSIGNED.dmg`、`..._app.zip` 和 `SHA256SUMS.txt`，以及一个 **Draft + prerelease**（仅维护者可审核的草稿）。标签或同名 Release（含草稿）已存在时，工作流会停止；要重新生成，请先删除旧草稿。
 5. 打开 **Releases** 草稿，核对文件名称、SHA256、发布说明和安全状态。未经签名、公证及安装验收，**不得直接将草稿发布为公开 Stable Release**。
 
+Intel 安装包不在这个草稿里：在同一提交上运行 **macOS Intel x86_64 unsigned developer preview**，把产物加进草稿，并合并两份 `SHA256SUMS.txt`。
+
 执行期间的 GitHub Actions Artifact 是临时构建产物，不代替稳定下载链接。草稿 Release 不会对普通用户显示为可下载版本。
+
+### 依赖版本与锁文件
+
+`package-lock.json` 和 `src-tauri/Cargo.lock` 固定了全部直接和间接依赖。CI、发布流程、源码安装脚本和 `npm run build` 都只按锁文件安装；锁文件与 `package.json` 或 `Cargo.toml` 不一致时会直接失败，不会自动更新。
+
+| 要做的事 | 命令 |
+|---|---|
+| 安装依赖 | `npm ci` |
+| 改版本号（先改 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 三处） | `npm install --package-lock-only`，再执行 `cargo update --workspace --manifest-path src-tauri/Cargo.toml` |
+| 更新一个 npm 依赖 | `npm install --save-exact <包>@<版本>`；开发依赖加 `--save-dev` |
+| 更新一个 Rust 依赖 | `cargo update --manifest-path src-tauri/Cargo.toml -p <包>` |
+| 查看已知漏洞 | `npm audit --registry=https://registry.npmjs.org` |
+
+- 锁文件要和清单文件放在同一个提交里，并检查差异中只有预期的包。
+- 仓库的 `.npmrc` 让 `package-lock.json` 只记录完整性哈希，不记录下载地址，所以使用公司镜像也不会把内网地址带进仓库。
+- 如果拉取代码时 Git 提示未跟踪的锁文件会被覆盖，先删除本地那份再拉取。
+- GitHub Actions 固定到完整提交，注释里写明版本；更新时两处一起改。
 
 ### 无开发者证书时：公开未签名 Pre-release（开发者测试）
 
@@ -55,8 +76,29 @@ This is not an equivalent substitute for a signed and notarized DMG. Native comp
 
 1. Merge README/release workflow/specification to `main`; wait for CI.
 2. GitHub → **Actions** → **Prepare macOS release draft** → **Run workflow** on `main`, version `v<version>` (must match package/Tauri versions and have `docs/releases/v<version>.md`).
-3. The workflow verifies versions and architecture, builds unsigned arm64 DMG and ZIP, checks bundled helper, generates SHA256SUMS, uploads the artifacts and creates a **draft prerelease**.
+3. The workflow has two jobs:
+   - `build` can only read. It verifies the tag, the versions and the architecture, installs the locked dependencies, runs every CI test, builds the unsigned arm64 DMG and ZIP with `SHA256SUMS.txt` and uploads them as an artifact.
+   - `publish` can write, but runs no project code and no dependencies. It checks the file names and checksums, then creates a **draft prerelease**. An existing tag or release, drafts included, stops it; delete an old draft before you run the workflow again.
 4. Review the draft and checksums. **Do not publish** as a public stable release while the artifacts are unsigned, unnotarized or untested on a fresh Mac.
+
+The Intel packages are not part of this draft. Run **macOS Intel x86_64 unsigned developer preview** on the same commit, add its files to the draft and merge the two `SHA256SUMS.txt` files.
+
+### Dependency versions and lock files
+
+`package-lock.json` and `src-tauri/Cargo.lock` fix all direct and indirect dependencies. CI, the release workflow, the source installer and `npm run build` install only what they list. When a lock file does not match `package.json` or `Cargo.toml`, they fail instead of updating it.
+
+| Task | Command |
+|---|---|
+| Install the dependencies | `npm ci` |
+| Change the version (first in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`) | `npm install --package-lock-only`, then `cargo update --workspace --manifest-path src-tauri/Cargo.toml` |
+| Update an npm dependency | `npm install --save-exact <package>@<version>`, with `--save-dev` for a development dependency |
+| Update a Rust dependency | `cargo update --manifest-path src-tauri/Cargo.toml -p <package>` |
+| List known vulnerabilities | `npm audit --registry=https://registry.npmjs.org` |
+
+- Commit a lock file together with its manifest, and check that the diff only contains the packages you expect.
+- `.npmrc` makes `package-lock.json` record integrity hashes without download addresses, so a private mirror never ends up in the repository.
+- If Git refuses to pull because an untracked lock file would be overwritten, delete your local copy first.
+- GitHub Actions are pinned to a full commit with the version in a comment. Update both together.
 
 ### Public unsigned Pre-release for developer testing
 

@@ -3,7 +3,7 @@
 [![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
-![macOS 12+](https://img.shields.io/badge/macOS-12%2B-30383c?style=flat&logo=apple&logoColor=white)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-30383c?style=flat&logo=apple&logoColor=white)
 ![Apple Silicon | Intel](https://img.shields.io/badge/arch-Apple_Silicon_%7C_Intel-456a76?style=flat)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat&logo=tauri&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-087ea4?style=flat&logo=react&logoColor=white)
@@ -49,8 +49,8 @@ Review the [installer source](scripts/install-macos.sh) before executing remote 
 - **Three launch modes:** environment variables, Chromium / Electron flags, or combined.
 - **Native process launching:** Rust validates requests; macOS uses Swift/AppKit LaunchServices.
 - **Safer defaults:** refuse to launch when a proxy TCP port is unreachable; isolate inherited proxy environment; guard against silently reusing an already-running target.
-- **Local-first:** versioned on-device JSON settings; no account and no telemetry.
-- **Bilingual and efficient:** persistent 简体中文 / English selection; Mac shortcuts `⌘ K` to search and `⌘ N` to add an app.
+- **Local-first:** versioned on-device JSON settings; no account and no telemetry. If the settings file is damaged, the app says so and can back it up before resetting.
+- **Bilingual and efficient:** persistent 简体中文 / English selection; errors explain in either language what to do next; Mac shortcuts `⌘ K` to search and `⌘ N` to add an app.
 
 ## Everyday use
 
@@ -75,7 +75,7 @@ This section is for contributors. **Apple Silicon developer testers can use the 
 
 ### macOS Apple Silicon
 
-Requires macOS 12+, Node.js 22+, stable Rust and Xcode Command Line Tools. Install missing prerequisites only:
+Requires macOS 14+, Node.js 22+, stable Rust and Xcode Command Line Tools. Install missing prerequisites only:
 
 ```bash
 xcode-select --install
@@ -84,7 +84,7 @@ source "$HOME/.cargo/env"
 
 git clone https://github.com/Serenbuild/ViaAnything.git
 cd viaanything
-npm install
+npm ci
 npm run doctor
 npm run dev
 ```
@@ -102,7 +102,7 @@ npm run build
 On an Intel Mac with the same developer tools:
 
 ```bash
-npm install
+npm ci
 rustup target add x86_64-apple-darwin
 npm run build:macos-intel
 npm run verify:macos-intel
@@ -119,6 +119,7 @@ npm run test:release-contract
 npm run typecheck
 npm test
 npm run test:rust
+npm run lint:rust
 npm run prepare:macos
 npm run test:macos-launch
 npm run build

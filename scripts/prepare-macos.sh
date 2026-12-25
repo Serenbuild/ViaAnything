@@ -11,8 +11,8 @@ fi
 
 ARCH="${VIAANYTHING_MACOS_ARCH:-$(uname -m)}"
 case "$ARCH" in
-  arm64) SWIFT_TARGET="arm64-apple-macos12.0" ;;
-  x86_64) SWIFT_TARGET="x86_64-apple-macos12.0" ;;
+  arm64) SWIFT_TARGET="arm64-apple-macos14.0" ;;
+  x86_64) SWIFT_TARGET="x86_64-apple-macos14.0" ;;
   *)
     echo "Unsupported macOS architecture: $ARCH (expected arm64 or x86_64)." >&2
     exit 2

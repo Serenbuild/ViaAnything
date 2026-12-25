@@ -1,0 +1,7 @@
+[
+  "alreadyRunning", "appMissing", "bundleInvalid", "bundleMissing", "helperFailed", "internal",
+  "invalidAppName", "invalidAppPath", "invalidBypass", "invalidHost", "invalidPort", "invalidProfileName",
+  "lastProfile", "launchRefused", "launchTimeout", "linkNotOpened", "migrationFailed", "pathUnsupported", "platformUnsupported",
+  "profileInUse", "profileMissing", "proxyHostUnresolved", "proxyUnreachable",
+  "settingsDamaged", "settingsHealthy", "settingsNotBackedUp", "settingsNotSaved", "settingsUnreadable", "settingsUnsupported"
+]

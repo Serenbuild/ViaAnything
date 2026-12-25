@@ -1,7 +1,7 @@
-use std::{collections::BTreeMap, net::{TcpStream, ToSocketAddrs}, time::{Duration, Instant}};
+use std::{collections::BTreeMap, net::{SocketAddr, TcpStream, ToSocketAddrs}, time::{Duration, Instant}};
 use serde::Serialize;
 
-use crate::model::{LaunchMode, ProxyProfile, ProxyScheme, validate_profile};
+use crate::{deadline::within, error::{AppError, ErrorCode}, model::{LaunchMode, ProxyProfile, ProxyScheme, validate_profile}};
 
 #[derive(Debug)]
 pub struct LaunchPlan {
@@ -14,7 +14,6 @@ pub struct LaunchPlan {
 pub struct ProxyCheck {
     pub reachable: bool,
     pub latency_ms: Option<u128>,
-    pub message: String,
 }
 
 fn host_for_url(host: &str) -> String {
@@ -26,12 +25,15 @@ fn host_for_url(host: &str) -> String {
     }
 }
 
-pub fn build_launch_plan(profile: &ProxyProfile, mode: &LaunchMode) -> Result<LaunchPlan, String> {
+pub fn address(profile: &ProxyProfile) -> String {
+    format!("{}:{}", host_for_url(&profile.host), profile.port)
+}
+
+pub fn build_launch_plan(profile: &ProxyProfile, mode: &LaunchMode) -> Result<LaunchPlan, AppError> {
     validate_profile(profile)?;
     let mut environment = BTreeMap::new();
     let mut arguments = Vec::new();
-    let host = host_for_url(&profile.host);
-    let address = format!("{host}:{}", profile.port);
+    let address = address(profile);
 
     if matches!(mode, LaunchMode::Environment | LaunchMode::Combined) {
         // socks5h requests remote DNS resolution for clients that honor ALL_PROXY.
@@ -56,26 +58,31 @@ pub fn build_launch_plan(profile: &ProxyProfile, mode: &LaunchMode) -> Result<La
     Ok(LaunchPlan { environment, arguments })
 }
 
-pub fn check_proxy(profile: &ProxyProfile) -> Result<ProxyCheck, String> {
-    validate_profile(profile)?;
-    let host = profile.host.trim().trim_start_matches('[').trim_end_matches(']');
-    let addresses = (host, profile.port).to_socket_addrs()
-        .map_err(|e| format!("Could not resolve proxy hostname: {e}"))?;
-    let started = Instant::now();
-    for address in addresses {
-        if TcpStream::connect_timeout(&address, Duration::from_millis(800)).is_ok() {
-            return Ok(ProxyCheck {
-                reachable: true,
-                latency_ms: Some(started.elapsed().as_millis()),
-                message: "TCP port reachable. This does not verify proxy authentication, routing or exit IP.".into(),
-            });
-        }
-    }
-    Ok(ProxyCheck {
-        reachable: false,
-        latency_ms: None,
-        message: "Could not reach this TCP port. Confirm your proxy client is running and listening.".into(),
+/// Name servers can take very long to give up, and a name can have several silent addresses.
+const RESOLVE_LIMIT: Duration = Duration::from_secs(5);
+const CONNECT_LIMIT: Duration = Duration::from_secs(3);
+const ADDRESS_LIMIT: Duration = Duration::from_millis(800);
+
+/// Whether one of the addresses accepts a connection before the deadline that they share.
+fn any_accepts(addresses: &[SocketAddr], deadline: Instant) -> bool {
+    addresses.iter().any(|address| {
+        let left = deadline.saturating_duration_since(Instant::now()).min(ADDRESS_LIMIT);
+        !left.is_zero() && TcpStream::connect_timeout(address, left).is_ok()
     })
+}
+
+/// Only measures whether the TCP port accepts a connection: not authentication, routing or the exit IP.
+pub fn check_proxy(profile: &ProxyProfile) -> Result<ProxyCheck, AppError> {
+    validate_profile(profile)?;
+    let host = profile.host.trim().trim_start_matches('[').trim_end_matches(']').to_owned();
+    let port = profile.port;
+    let addresses: Vec<SocketAddr> = within(RESOLVE_LIMIT, move || (host.as_str(), port).to_socket_addrs())
+        .ok_or_else(|| ErrorCode::ProxyHostUnresolved.with(format!("no answer within {} seconds", RESOLVE_LIMIT.as_secs())))?
+        .map_err(|e| ErrorCode::ProxyHostUnresolved.with(e))?
+        .collect();
+    let started = Instant::now();
+    let reachable = any_accepts(&addresses, started + CONNECT_LIMIT);
+    Ok(ProxyCheck { reachable, latency_ms: reachable.then(|| started.elapsed().as_millis()) })
 }
 
 #[cfg(test)]
@@ -84,6 +91,35 @@ mod tests {
     use crate::model::AppState;
 
     fn profile() -> ProxyProfile { AppState::default().profiles.remove(0) }
+
+    /// A listening port, and one that refuses connections, for as long as the sockets are kept.
+    /// The second one never listened: a listener that is closed can live on for a moment in a
+    /// process that another test starts just then.
+    fn open_and_closed() -> (SocketAddr, SocketAddr, impl Sized) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let open = listener.local_addr().unwrap();
+        let client = TcpStream::connect(open).unwrap();
+        (open, client.local_addr().unwrap(), (listener, client))
+    }
+
+    #[test]
+    fn port_check_tells_open_and_closed_ports_apart() {
+        let (open, closed, _sockets) = open_and_closed();
+        for (address, reachable) in [(open, true), (closed, false)] {
+            let profile = ProxyProfile { port: address.port(), ..profile() };
+            assert_eq!(check_proxy(&profile).unwrap().reachable, reachable);
+        }
+    }
+
+    #[test]
+    fn addresses_share_one_deadline() {
+        let (open, closed, _sockets) = open_and_closed();
+        let now = Instant::now();
+        assert!(any_accepts(&[closed, open], now + CONNECT_LIMIT));
+        assert!(!any_accepts(&[closed], now + CONNECT_LIMIT));
+        assert!(!any_accepts(&[open], now));
+        assert!(!any_accepts(&[], now + CONNECT_LIMIT));
+    }
 
     #[test]
     fn http_environment_exports_both_cases_and_bypass() {

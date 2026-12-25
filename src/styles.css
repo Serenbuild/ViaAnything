@@ -22,9 +22,9 @@
   --secondary: #f9e6ed;
   --secondary-foreground: #754458;
   --muted: #fff1f6;
-  --muted-foreground: #916d7d;
-  --soft-foreground: #ad8a98;
-  --faint-foreground: #baa0ab;
+  --muted-foreground: #6c515d;
+  --soft-foreground: #825b6b;
+  --faint-foreground: #8a6474;
   --accent: #f3c7d9;
   --accent-foreground: #8e3d5c;
   --destructive: #c23e5a;
@@ -175,7 +175,7 @@ h1 { margin-top: 10px; font-size: 36px; line-height: 1.15; font-weight: 720; let
   --primary-hover:#e4e4e7; --primary-foreground:#18181b; --primary-light:#d4d4d8;
   --primary-soft:#3f3f46; --primary-subtle:#27272a; --primary-contrast:#fafafa;
   --secondary:#27272a; --secondary-foreground:#fafafa; --muted:#27272a;
-  --muted-foreground:#d4d4d8; --soft-foreground:#a1a1aa; --faint-foreground:#71717a;
+  --muted-foreground:#d4d4d8; --soft-foreground:#a1a1aa; --faint-foreground:#8e8e96;
   --accent:#3f3f46; --accent-foreground:#fafafa; --destructive:#fb7185;
   --destructive-subtle:#4c1d2b; --success:#34d399; --success-subtle:#052e26;
   --warning:#fbbf24; --warning-subtle:#422006; --border:#3f3f46;
@@ -223,7 +223,7 @@ h1 { margin-top: 10px; font-size: 36px; line-height: 1.15; font-weight: 720; let
   --primary-foreground:#FFFFFF; --primary-light:#7DB9D2; --primary-soft:#CDE7F5;
   --primary-subtle:#E5F3FA; --primary-contrast:#326781;
   --secondary:#E4EFDC; --secondary-foreground:#39452A; --muted:#F2F9FD;
-  --muted-foreground:#4C5B66; --soft-foreground:#667480; --faint-foreground:#81909B;
+  --muted-foreground:#4C5B66; --soft-foreground:#596670; --faint-foreground:#616f7a;
   --accent:#C8DDBB; --accent-foreground:#39452A;
   --destructive:#B7534B; --destructive-subtle:#FFF5F3;
   --success:#4F5E39; --success-subtle:#F2F7EF;

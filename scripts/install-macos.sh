@@ -7,7 +7,9 @@ APP="$HOME/Applications/ViaAnything.app"
 STATE="$HOME/Library/Application Support/ViaAnything/installer"
 CACHE="$HOME/Library/Caches/ViaAnything/installer"
 NODE_HOME="$STATE/node22"
-MODE=help; JSON=0; YES=0; NO_LAUNCH=0; INTEL=0; REF=main; REF_SET=0
+# Same as minimumSystemVersion in src-tauri/tauri.conf.json (docs/adr/0002-minimum-macos-14.md).
+MIN_MACOS=14
+MODE=help; JSON=0; YES=0; NO_LAUNCH=0; INTEL=0; REF=main
 TEMP=""; STAGE=""
 log() { printf '[ViaAnything] %s\n' "$*" >&2; }
 error() { local c="$1" k="$2"; shift 2; log "ERROR[$k]: $*"; exit "$c"; }
@@ -28,7 +30,7 @@ ViaAnything macOS installer / macOS 安装助手
   --help              Display this help
 Agent flow: --check --json; --plan; --install --yes --no-launch
 Exit 20: user must finish Apple's native Xcode CLT dialog or quit running APP; retry.
-Exit 21: unsupported OS/CPU; 22: consent; 23: download; 24: build; 25: install.
+Exit 21: unsupported macOS version or CPU; 22: consent; 23: download; 24: build; 25: install.
 Location: ~/Applications/ViaAnything.app
 HELP
 }
@@ -44,7 +46,7 @@ while (( $# )); do
     --intel-preview) INTEL=1;;
     --ref)
       (( $# >= 2 )) || error 2 INVALID_ARGUMENT "--ref requires a value"
-      REF="$2"; REF_SET=1; shift;;
+      REF="$2"; shift;;
     *) error 2 INVALID_ARGUMENT "Unknown option: $1";;
   esac
   shift
@@ -53,8 +55,13 @@ done
 [[ "$JSON" == 0 || "$MODE" == check ]] || error 2 INVALID_ARGUMENT "--json needs --check"
 [[ "$REF" =~ ^[a-zA-Z0-9._/-]+$ && "$REF" != *..* && "$REF" != /* && "$REF" != -* ]] ||
   error 2 INVALID_REF "Unsafe or invalid GitHub ref"
-if [[ "$INTEL" == 1 && "$REF_SET" == 0 ]]; then REF=main; fi
 OS="$(uname -s)"; ARCH="$(uname -m)"
+MACOS=""; macos_ok=0
+if [[ "$OS" == Darwin ]]; then
+  MACOS="$(sw_vers -productVersion 2>/dev/null || :)"
+  [[ "$MACOS" =~ ^[0-9]+(\.[0-9]+)*$ ]] || MACOS=""
+  if [[ -n "$MACOS" ]] && (( ${MACOS%%.*} >= MIN_MACOS )); then macos_ok=1; fi
+fi
 if [[ -x "$NODE_HOME/bin/node" ]]; then export PATH="$NODE_HOME/bin:$PATH"; fi
 if [[ -f "$HOME/.cargo/env" ]]; then
   source "$HOME/.cargo/env"
@@ -71,10 +78,16 @@ rust_ready() {
   command -v cargo >/dev/null 2>&1 && command -v rustc >/dev/null 2>&1 &&
     cargo --version >/dev/null 2>&1 && rustc --version >/dev/null 2>&1
 }
+require_app_closed() {
+  command -v pgrep >/dev/null 2>&1 || return 0
+  if pgrep -x ViaAnything >/dev/null 2>&1 || pgrep -x viaanything >/dev/null 2>&1; then
+    error 20 APP_IS_RUNNING "Quit the running application; rerun to replace it"
+  fi
+}
 swift_ready() { command -v xcrun >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1; }
 supported=0
-[[ "$OS" == Darwin && "$ARCH" == arm64 ]] && supported=1 || :
-[[ "$OS" == Darwin && "$ARCH" == x86_64 && "$INTEL" == 1 ]] && supported=1 || :
+[[ "$macos_ok" == 1 && "$ARCH" == arm64 ]] && supported=1 || :
+[[ "$macos_ok" == 1 && "$ARCH" == x86_64 && "$INTEL" == 1 ]] && supported=1 || :
 swift_ok=0; swift_ready && swift_ok=1 || :
 node_ok=0; node_ready && node_ok=1 || :
 rust_ok=0; rust_ready && rust_ok=1 || :
@@ -82,22 +95,24 @@ app_ok=0; [[ -d "$APP/Contents" ]] && app_ok=1 || :
 bool() { [[ "$1" == 1 ]] && printf true || printf false; }
 if [[ "$MODE" == check ]]; then
   if [[ "$JSON" == 1 ]]; then
-    printf '{"schemaVersion":1,"platform":"%s","architecture":"%s","supported":%s,"xcodeToolsReady":%s,"nodeReady":%s,"rustReady":%s,"appInstalled":%s,"needsUserAction":%s}\n' \
-      "$OS" "$ARCH" "$(bool "$supported")" "$(bool "$swift_ok")" \
+    printf '{"schemaVersion":1,"platform":"%s","macosVersion":"%s","architecture":"%s","supported":%s,"xcodeToolsReady":%s,"nodeReady":%s,"rustReady":%s,"appInstalled":%s,"needsUserAction":%s}\n' \
+      "$OS" "$MACOS" "$ARCH" "$(bool "$supported")" "$(bool "$swift_ok")" \
       "$(bool "$node_ok")" "$(bool "$rust_ok")" "$(bool "$app_ok")" \
       "$(bool "$((supported && !swift_ok))")"
   else
-    log "OS=$OS/$ARCH supported=$supported swift=$swift_ok node=$node_ok rust=$rust_ok app=$app_ok"
+    log "OS=$OS $MACOS/$ARCH supported=$supported swift=$swift_ok node=$node_ok rust=$rust_ok app=$app_ok"
   fi
   exit 0
 fi
 if [[ "$MODE" == plan ]]; then
-  log "PLAN: check Apple CPU and Swift/Xcode CLT; missing CLT requires user dialog."
+  log "PLAN: check macOS $MIN_MACOS+, Apple CPU and Swift/Xcode CLT; missing CLT requires user dialog."
   log "PLAN: install Node 22 with nodejs.org SHA256 and Rust stable via rustup if missing."
   log "PLAN: resolve official GitHub $REF to immutable SHA; download source; compile Tauri."
   log "PLAN: verify arm64/x86_64 Mach-O, back up prior APP, install to ~/Applications."
   exit 0
 fi
+[[ "$OS" != Darwin || "$macos_ok" == 1 ]] || error 21 UNSUPPORTED_PLATFORM \
+  "ViaAnything needs macOS $MIN_MACOS or later; this Mac has ${MACOS:-an unknown version}. Update macOS first."
 [[ "$supported" == 1 ]] || error 21 UNSUPPORTED_PLATFORM \
   "Stable installer supports macOS arm64; Intel needs --intel-preview; Windows is separate."
 [[ "$INTEL" != 1 ]] || log "WARNING: Intel preview is unverified on real Intel devices."
@@ -115,6 +130,7 @@ fi
 for tool in curl tar shasum ditto; do
   command -v "$tool" >/dev/null 2>&1 || error 23 MISSING_SYSTEM_TOOL "Missing $tool"
 done
+require_app_closed # Before the long part, so that nobody waits for a build that cannot be installed.
 mkdir -p "$STATE" "$CACHE" "$HOME/Applications"
 TEMP="$(mktemp -d "${TMPDIR:-/tmp}/viaanything.XXXXXXXX")"
 LOGFILE="$STATE/installer-last.log"
@@ -183,8 +199,14 @@ else
   node -e 'if(!require(process.argv[1]).scripts["build:macos-intel"]) process.exit(1)' "$build_dir/package.json" ||
     error 21 INTEL_PREVIEW_UNAVAILABLE "Ref does not provide Intel build script"
 fi
+# Versions from before the lock files choose their indirect dependencies while building.
+npm_install=ci
+if [[ ! -f "$source_dir/package-lock.json" ]]; then
+  npm_install=install
+  log "NOTE: this version has no lock file; its indirect dependencies are not fixed."
+fi
 log "Starting first local build (may take 10–30+ minutes); log: $LOGFILE"
-(cd "$build_dir" && npm install --no-audit --no-fund && npm run "$build_script") 2>&1 | tee "$LOGFILE" ||
+(cd "$build_dir" && npm "$npm_install" --no-audit --no-fund && npm run "$build_script") 2>&1 | tee "$LOGFILE" ||
   error 24 BUILD_FAILED "Tauri failed; inspect log and rerun"
 [[ -d "$bundle/Contents" ]] || error 24 MISSING_APP_BUNDLE "No application bundle"
 helper="$bundle/Contents/Resources/bin/viaanything-macos-helper"
@@ -195,11 +217,7 @@ for binary in "$app_bin" "$helper"; do
   xcrun lipo "$binary" -verify_arch "$ARCH" ||
     error 24 WRONG_ARCH "Invalid native architecture: $binary"
 done
-if command -v pgrep >/dev/null 2>&1; then
-  if pgrep -x ViaAnything >/dev/null 2>&1 || pgrep -x viaanything >/dev/null 2>&1; then
-    error 20 APP_IS_RUNNING "Quit the running application; rerun to replace it"
-  fi
-fi
+require_app_closed # It may have been opened during the build.
 [[ ! -L "$APP" ]] || error 25 UNSAFE_APP_DESTINATION "Cannot overwrite symlink at APP destination"
 STAGE="$(mktemp -d "$HOME/Applications/.viaanything-new.XXXXXX")"
 ditto "$bundle" "$STAGE/ViaAnything.app" ||
@@ -214,6 +232,12 @@ if ! mv "$STAGE/ViaAnything.app" "$APP"; then
   error 25 INSTALL_FAILED "Failed app installation; old version restored where possible"
 fi
 printf 'commit=%s\nref=%s\narch=%s\napp=%s\n' "$commit" "$REF" "$ARCH" "$APP" > "$STATE/install-receipt.txt"
+# Each version is built in its own folder of several GB; only the installed one is worth keeping.
+for old in "$CACHE"/build/*; do
+  if [[ -d "$old" && ! -L "$old" && "${old##*/}" =~ ^[0-9a-f]{40}$ && "${old##*/}" != "$commit" ]]; then
+    rm -rf -- "$old" || log "NOTE: could not remove the old build folder $old"
+  fi
+done
 log "SUCCESS[INSTALLED]: $APP"
 log "Source SHA: $commit"
 if [[ -n "$backup" ]]; then log "Previous app backup: $backup"; fi

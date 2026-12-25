@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { initialLocale } from "./i18n";
 import { en, resolveLocale, translate, zhCN } from "./translations";
-import { translatedValidationError } from "./validationI18n";
+import { validateApp, validateProfile } from "./validation";
 
 describe("locale selection", () => {
   it("uses simplified Chinese for Chinese macOS locales", () => {
@@ -21,7 +21,7 @@ describe("translations", () => {
     expect(Object.keys(zhCN).sort()).toEqual(Object.keys(en).sort());
   });
   it("substitutes dynamic names and process IDs without changing values", () => {
-    expect(translate("zh-CN", "apps.launchedDetail", { pid: 142, message: "ok" })).toContain("142");
+    expect(translate("zh-CN", "apps.launchedDetail", { pid: 142 })).toContain("142");
     expect(translate("en", "apps.editNamed", { name: "Chrome" })).toBe("Edit Chrome");
   });
   it("switches the same UI key between locales", () => {
@@ -36,8 +36,11 @@ describe("translations", () => {
     expect(translate("zh-CN", "theme.dark")).toBe("月下墨影");
     expect(translate("en", "theme.dark")).toBe("Moonlit Ink");
   });
-  it("translates validation failures without changing the validator contract", () => {
-    expect(translatedValidationError("Choose a proxy profile.", (key) => translate("zh-CN", key))).toBe("请选择代理配置。");
-    expect(translatedValidationError("Unexpected system error", (key) => translate("zh-CN", key))).toBe("Unexpected system error");
+  it("gives validation failures as keys that exist in both languages", () => {
+    const profile = { id: "p", name: "Local", scheme: "http", host: "127.0.0.1", port: 7890, bypass: [] } as const;
+    const app = { id: "a", name: "Chrome", appPath: "/Applications/Chrome.app", profileId: "p", mode: "chromium" } as const;
+    expect(validateProfile({ ...profile, bypass: [], host: "127.0.0.1:7890" })).toBe("validation.profileHost");
+    expect(validateApp({ ...app, profileId: "" })).toBe("validation.appProfile");
+    expect(translate("zh-CN", "validation.appProfile")).toBe("请选择代理配置。");
   });
 });
