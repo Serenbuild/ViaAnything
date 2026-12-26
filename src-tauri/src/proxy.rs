@@ -8,9 +8,14 @@ struct Lookup<'a>(&'a AtomicUsize);
 
 impl<'a> Lookup<'a> {
     fn reserve(active: &'a AtomicUsize) -> Option<Self> {
-        active.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-            (n < 4).then_some(n + 1)
-        }).ok().map(|_| Self(active))
+        let mut used = active.load(Ordering::Relaxed);
+        while used < 4 {
+            match active.compare_exchange_weak(used, used + 1, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return Some(Self(active)),
+                Err(current) => used = current,
+            }
+        }
+        None
     }
 }
 
