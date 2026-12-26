@@ -98,7 +98,7 @@ pub async fn launch_app(id: String, app: AppHandle) -> Result<LaunchResult, AppE
 }
 
 fn launch_saved(id: &str, app: &AppHandle) -> Result<LaunchResult, AppError> {
-    let snapshot = app.state::<AppStore>().snapshot()?;
+    let snapshot = app.state::<AppStore>().launch_snapshot()?;
     let entry = snapshot.apps.iter().find(|item| item.id == id)
         .ok_or(ErrorCode::AppMissing)?;
     let profile = snapshot.profiles.iter().find(|item| item.id == entry.profile_id)
