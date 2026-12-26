@@ -104,6 +104,18 @@ describe("complete Agent bootstrap path without actual network/privilege changes
       assert.equal(existsSync(join(home,"Applications")),false);
     } finally {rmSync(root,{recursive:true,force:true});}
   });
+  it("rejects changed commits and archive hashes before invoking npm",()=>{
+    const {root,env,npmLog}=fixture();
+    try {
+      for(const [ref,digest,reason] of [["b".repeat(40),"","REF_MISMATCH"],["main","0".repeat(64),"SOURCE_CHECKSUM_MISMATCH"]]){
+        const run=spawnSync("bash",[installer,"--install","--yes","--no-launch","--ref",ref],{
+          env:{...env,VIA_SOURCE_SHA256:digest},encoding:"utf8",timeout:20000});
+        assert.equal(run.status,23,run.stderr);
+        assert.ok(run.stderr.includes(reason),run.stderr);
+        assert.equal(existsSync(npmLog),false);
+      }
+    } finally {rmSync(root,{recursive:true,force:true});}
+  });
   it("still installs a version without lock files, and says so",()=>{
     const {root,npmLog,env}=fixture({locked:false});
     try {

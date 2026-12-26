@@ -28,6 +28,8 @@ ViaAnything macOS installer / macOS 安装助手
   --intel-preview     Opt in to unverified Intel x86_64 branch
   --ref REF           Official repository branch/tag/SHA, default main
   --help              Display this help
+VIA_SOURCE_SHA256 optionally pins the exact source archive. --yes authorizes
+downloading toolchains and running the downloaded build, including dependencies.
 Agent flow: --check --json; --plan; --install --yes --no-launch
 Exit 20: user must finish Apple's native Xcode CLT dialog or quit running APP; retry.
 Exit 21: unsupported macOS version or CPU; 22: consent; 23: download; 24: build; 25: install.
@@ -137,7 +139,7 @@ LOGFILE="$STATE/installer-last.log"
 fetch() {
   local url="$1" output="$2"
   log "Downloading: $url"
-  curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+  curl -q --proto-redir '=https' --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
     --retry 3 --connect-timeout 20 --max-time 240 "$url" --output "$output" ||
     error 23 DOWNLOAD_FAILED "Could not fetch $url; check network or proxy"
 }
@@ -164,8 +166,20 @@ fi
 node_ready || error 24 NODE_NOT_READY "Node 22+ unavailable"
 command -v npm >/dev/null 2>&1 || error 24 NPM_NOT_READY "npm missing"
 if ! rust_ready; then
-  fetch "https://sh.rustup.rs" "$TEMP/rustup.sh"
-  sh "$TEMP/rustup.sh" -y --profile minimal --default-toolchain stable ||
+  case "$ARCH" in
+    arm64) rust_host=aarch64-apple-darwin;;
+    x86_64) rust_host=x86_64-apple-darwin;;
+    *) error 21 UNSUPPORTED_PLATFORM "Unknown Rust host";;
+  esac
+  rust_url="https://static.rust-lang.org/rustup/dist/$rust_host/rustup-init"
+  fetch "$rust_url.sha256" "$TEMP/rustup.sha256"
+  rust_hash="$(awk 'NR==1 {print $1}' "$TEMP/rustup.sha256")"
+  [[ "$rust_hash" =~ ^[a-fA-F0-9]{64}$ ]] || error 23 RUST_HASH_INVALID "Missing Rust checksum"
+  fetch "$rust_url" "$TEMP/rustup-init"
+  (cd "$TEMP" && printf '%s  rustup-init\n' "$rust_hash" | shasum -a 256 -c -) ||
+    error 23 RUST_CHECKSUM_MISMATCH "Rust installer checksum mismatch"
+  chmod 700 "$TEMP/rustup-init"
+  "$TEMP/rustup-init" -y --profile minimal --default-toolchain stable ||
     error 24 RUSTUP_FAILED "Rustup installer failed"
   [[ ! -f "$HOME/.cargo/env" ]] || source "$HOME/.cargo/env"
 fi
@@ -179,8 +193,16 @@ commit="$(node -e 'let response; try { response=JSON.parse(require("node:fs").re
   error 23 INVALID_COMMIT_RESPONSE "Cannot parse official GitHub commit SHA"
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] ||
   error 23 INVALID_COMMIT_RESPONSE "Cannot establish immutable GitHub source SHA"
+if [[ "$REF" =~ ^[a-fA-F0-9]{40}$ && "$(printf %s "$REF" | tr A-F a-f)" != "$commit" ]]; then
+  error 23 REF_MISMATCH "Resolved commit differs from requested SHA"
+fi
 log "Building official source SHA $commit"
 fetch "https://codeload.github.com/$REPOSITORY/tar.gz/$commit" "$TEMP/source.tar.gz"
+if [[ -n "${VIA_SOURCE_SHA256:-}" ]]; then
+  [[ "$VIA_SOURCE_SHA256" =~ ^[a-fA-F0-9]{64}$ ]] || error 23 INVALID_SOURCE_HASH "Expected a SHA-256 digest"
+  (cd "$TEMP" && printf '%s  source.tar.gz\n' "$VIA_SOURCE_SHA256" | shasum -a 256 -c -) ||
+    error 23 SOURCE_CHECKSUM_MISMATCH "Source archive does not match the supplied digest"
+fi
 mkdir -p "$TEMP/unpack"
 tar -xzf "$TEMP/source.tar.gz" -C "$TEMP/unpack" ||
   error 23 SOURCE_EXTRACT_FAILED "Cannot unpack source archive"
