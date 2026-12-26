@@ -1,5 +1,27 @@
 use std::{collections::BTreeMap, net::{SocketAddr, TcpStream, ToSocketAddrs}, time::{Duration, Instant}};
 use serde::Serialize;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static RESOLVING: AtomicUsize = AtomicUsize::new(0);
+
+struct Lookup<'a>(&'a AtomicUsize);
+
+impl<'a> Lookup<'a> {
+    fn reserve(active: &'a AtomicUsize) -> Option<Self> {
+        let mut used = active.load(Ordering::Relaxed);
+        while used < 4 {
+            match active.compare_exchange_weak(used, used + 1, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return Some(Self(active)),
+                Err(current) => used = current,
+            }
+        }
+        None
+    }
+}
+
+impl Drop for Lookup<'_> {
+    fn drop(&mut self) { self.0.fetch_sub(1, Ordering::Relaxed); }
+}
 
 use crate::{deadline::within, error::{AppError, ErrorCode}, model::{LaunchMode, ProxyProfile, ProxyScheme, validate_profile}};
 
@@ -76,7 +98,13 @@ pub fn check_proxy(profile: &ProxyProfile) -> Result<ProxyCheck, AppError> {
     validate_profile(profile)?;
     let host = profile.host.trim().trim_start_matches('[').trim_end_matches(']').to_owned();
     let port = profile.port;
-    let addresses: Vec<SocketAddr> = within(RESOLVE_LIMIT, move || (host.as_str(), port).to_socket_addrs())
+    let permit = Lookup::reserve(&RESOLVING)
+        .ok_or_else(|| ErrorCode::ProxyHostUnresolved.with("resolver busy; retry shortly"))?;
+    let addresses: Vec<SocketAddr> = within(RESOLVE_LIMIT, move || {
+        // A timeout ends the caller's wait, not the OS lookup.
+        let _permit = permit;
+        (host.as_str(), port).to_socket_addrs()
+    })
         .ok_or_else(|| ErrorCode::ProxyHostUnresolved.with(format!("no answer within {} seconds", RESOLVE_LIMIT.as_secs())))?
         .map_err(|e| ErrorCode::ProxyHostUnresolved.with(e))?
         .collect();
@@ -89,6 +117,17 @@ pub fn check_proxy(profile: &ProxyProfile) -> Result<ProxyCheck, AppError> {
 mod tests {
     use super::*;
     use crate::model::AppState;
+
+    #[test]
+    fn lookup_capacity_returns_only_when_work_finishes() {
+        let active = AtomicUsize::new(0);
+        let mut held: Vec<_> = (0..4).map(|_| Lookup::reserve(&active).unwrap()).collect();
+        assert!(Lookup::reserve(&active).is_none());
+        held.pop();
+        assert!(Lookup::reserve(&active).is_some());
+        drop(held);
+        assert_eq!(active.load(Ordering::Relaxed), 0);
+    }
 
     fn profile() -> ProxyProfile { AppState::default().profiles.remove(0) }
 

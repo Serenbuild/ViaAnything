@@ -116,6 +116,14 @@ impl AppStore {
         self.state.lock().map_err(|e| ErrorCode::Internal.with(e))
     }
 
+    pub fn launch_snapshot(&self) -> Result<AppState, AppError> {
+        let mut guard = self.lock()?;
+        let _alone = self.exclude_others()?;
+        *guard = read(&self.file()).map(Option::unwrap_or_default);
+        guard.clone()
+    }
+
+    #[cfg(test)]
     pub fn snapshot(&self) -> Result<AppState, AppError> {
         self.lock()?.clone()
     }
@@ -395,6 +403,18 @@ mod tests {
         assert_eq!(add(&stores[0], "last".into()).profiles.len(), 22);
         assert_eq!(add(&stores[1], "very last".into()).profiles.len(), 23);
         assert!(files(&dir).iter().all(|name| !name.ends_with(".tmp")));
+        fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn launch_refreshes_before_contacting_a_proxy() {
+        let dir = config_root("launch-refresh").join("app");
+        let ours = AppStore::open(dir.clone());
+        let theirs = AppStore::open(dir.clone());
+        theirs.update(|state| { state.profiles[0].port = 1080; Ok(()) }).unwrap();
+        assert_eq!(ours.launch_snapshot().unwrap().profiles[0].port, 1080);
+        fs::write(dir.join("state.json"), "{").unwrap();
+        assert!(ours.launch_snapshot().is_err());
         fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 
