@@ -169,6 +169,7 @@ extension App {
                 session == nil ? tr("Stopped","未连接") : tr("Running · HTTP and SOCKS5 verified","运行中 · HTTP 和 SOCKS5 握手通过")
             stack.addArrangedSubview(label(tr("Built-in proxy   ·   ","内置代理   ·   ") + state, title: true))
             let select = popup([tr("Select a node","选择节点")] + nodes.map(\.name), (selected ?? -1)+1, tr("Node","节点"))
+            select.widthAnchor.constraint(lessThanOrEqualToConstant: 200).isActive = true
             select.target = self
             select.action = #selector(selectNode(_:))
             stack.addArrangedSubview(row(select,button(tr("Import","导入"),#selector(addNode)),

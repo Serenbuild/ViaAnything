@@ -18,7 +18,11 @@ final class Lease: CoreSession {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var hash = SHA256()
-        while let chunk = try handle.read(upToCount: 65536), !chunk.isEmpty { hash.update(data: chunk) }
+        while try autoreleasepool(invoking: { () throws -> Bool in
+            guard let chunk = try handle.read(upToCount: 65536), !chunk.isEmpty else { return false }
+            hash.update(data: chunk)
+            return true
+        }) {}
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
@@ -57,6 +61,8 @@ final class Lease: CoreSession {
         if data.first == 66 { throw CoreIssue.busy }
         guard data.first == 82, process.isRunning else { throw CoreIssue.failed }
     }
+
+    var running: Bool { process.isRunning }
 
     func check() -> Bool {
         do {

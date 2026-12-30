@@ -196,9 +196,7 @@ fn vmess(payload: &str) -> Option<(String, String)> {
     if !f.is_empty() || !uuid(&id) || !host_ok(&host) || port == 0 {
         return None;
     }
-    let settings = format!(
-        r#"{{"vnext":[{{"address":"{host}","port":{port},"users":[{{"id":"{id}","alterId":0,"security":"auto"}}]}}]}}"#
-    );
+    let settings = format!(r#"{{"address":"{host}","port":{port},"id":"{id}","security":"auto"}}"#);
     Some((settings, tls(&sni, Some((&ws, &path)))?))
 }
 
@@ -234,7 +232,7 @@ fn address_link(scheme: &str, payload: &str) -> Option<(String, String)> {
         }
         return Some((
             format!(
-                r#"{{"servers":[{{"address":"{host}","port":{port},"method":"aes-256-gcm","password":{}}}]}}"#,
+                r#"{{"address":"{host}","port":{port},"method":"aes-256-gcm","password":{}}}"#,
                 quote(password)
             ),
             r#"{"network":"tcp","security":"none"}"#.into(),
@@ -250,12 +248,10 @@ fn address_link(scheme: &str, payload: &str) -> Option<(String, String)> {
     let settings = match scheme {
         "vless" if uuid(&secret) => {
             expected(&mut f, "encryption", "none")?;
-            format!(
-                r#"{{"vnext":[{{"address":"{host}","port":{port},"users":[{{"id":"{secret}","encryption":"none"}}]}}]}}"#
-            )
+            format!(r#"{{"address":"{host}","port":{port},"id":"{secret}","encryption":"none"}}"#)
         }
         "trojan" => format!(
-            r#"{{"servers":[{{"address":"{host}","port":{port},"password":{}}}]}}"#,
+            r#"{{"address":"{host}","port":{port},"password":{}}}"#,
             quote(&secret)
         ),
         _ => return None,
