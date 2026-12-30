@@ -14,6 +14,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var history: [String] = []
     var updating = false
     var checking = false
+    var exercising = false
     let worker = DispatchQueue(label:"via.core")
     var busy: Bool { gate.busy || checking || updating || product.launching }
 
@@ -28,6 +29,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             coreSmoke()
             return
         }
+        if let option = CommandLine.arguments.dropFirst().first,
+           ["--window-cycles","--core-cycles","--soak-24","--soak-168"].contains(option) {
+            exercise(option)
+            return
+        }
         let app = NSApplication.shared
         let delegate = App()
         app.setActivationPolicy(Product.lite ? .accessory : .regular)
@@ -36,8 +42,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     static func coreSmoke() {
-        let target = Connection(node: Node("trojan://fixture@demo.invalid:443?security=tls", name: "test")!,
-                                ports: Ports("29809","29808")!)
+        let target = sample
         do {
             let session = try Lease(target) { _ in }
             defer { session.stop() }
@@ -78,7 +83,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         panel = nil
-        if !Product.lite && session == nil && !busy { NSApp.terminate(nil) }
+        if !exercising && !Product.lite && session == nil && !busy { NSApp.terminate(nil) }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -120,7 +125,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func toggle() {
         guard !busy else { return }
         if session != nil {
-            if confirmImpact() { disconnect(); record(tr("Disconnected.","已断开。")) }
+            if confirmImpact() {
+                disconnect()
+                record(tr("Disconnected.","已断开。"))
+                if !Product.lite && panel == nil { show() }
+            }
         } else { connect { _ in } }
     }
 
@@ -148,6 +157,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             DispatchQueue.main.async {
                 self.session = result.session
                 let callbacks = self.gate.drain()
+                if let lease = result.session as? Lease, !lease.running {
+                    self.lost(lease.token)
+                    callbacks.forEach { $0(false) }
+                    return
+                }
                 if let issue = result.issue {
                     if result.session == nil { self.restoreNetwork() }
                     if self.panel == nil { self.show() }
@@ -176,7 +190,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard !busy, index != selected else { refresh(); return }
         if session != nil {
             guard nodes.indices.contains(index), confirmImpact() else { refresh(); return }
-            restoreNetwork()
             selected = index
             connect { _ in }
         } else {

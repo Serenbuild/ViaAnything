@@ -60,3 +60,19 @@ fn launch_validation_rejects_endpoint_injection() {
         assert!(!valid_endpoint("x", 80, bypass));
     }
 }
+
+#[test]
+fn pinned_xray_requires_flat_settings() {
+    for name in ["vless", "vmess", "trojan", "shadowsocks"] {
+        let fixture = proxy_core::fixture(name, 10809, 10808).unwrap();
+        assert!(fixture.contains(r#""settings":{"address":"example.invalid""#));
+        for legacy in ["vnext", "servers", "users", "alterId"] {
+            assert!(!fixture.contains(legacy));
+        }
+    }
+    for link in LINKS.lines() {
+        assert!(configuration(link, 1, 2)
+            .unwrap()
+            .contains(r#""settings":{"address":"#));
+    }
+}

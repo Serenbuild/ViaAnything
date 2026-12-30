@@ -55,3 +55,16 @@ built-in activity in external mode. Exercise migration and rollback against
 copies. Capture traffic separately on a controlled destination. If the guard
 itself is forcibly killed, check for a surviving Xray manually before retrying.
 Do not use process-name kills. Do not waive the 15/20 MB limits.
+
+### Optional local exercises / 本地压力测试
+
+Run the app executable from Contents/MacOS on a dedicated test account.
+Use one flag per invocation. `--window-cycles` opens and closes 100 windows,
+`--core-cycles` runs 100 real start/check/stop cycles then holds a second
+test core on 29818/29819 for 20 conflict/rollback checks. Exclude that phase
+from single-core measurements. `--soak-24` and `--soak-168` run the synthetic
+idle core with a local handshake once a minute for the specified hours.
+Reserve 29808/29809 as well. These exercises do not exercise remote traffic.
+Record actual footprints separately. For a forced-exit drill terminate only
+the test app during soak, then verify the original guard and core PIDs and
+both listeners disappear within five seconds. Never run this on a live session.

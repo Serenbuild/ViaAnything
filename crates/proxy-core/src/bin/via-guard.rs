@@ -219,3 +219,27 @@ mod tests {
         assert_eq!(line(&mut &b"12345\n"[..], 5).as_deref(), Some("12345"));
     }
 }
+
+#[cfg(test)]
+mod integration {
+    use super::*;
+
+    #[test]
+    fn socket_reply_must_match_the_expected_protocol() {
+        for accepted in [false, true] {
+            let listener = TcpListener::bind(loopback(0)).unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let server = thread::spawn(move || {
+                let mut socket = listener.accept().unwrap().0;
+                let mut request = [0; 3];
+                socket.read_exact(&mut request).unwrap();
+                assert_eq!(request, [5, 1, 0]);
+                socket
+                    .write_all(&[5, if accepted { 0 } else { 255 }])
+                    .unwrap();
+            });
+            assert_eq!(probe(port, &[5, 1, 0], &[5, 0]).unwrap(), accepted);
+            server.join().unwrap();
+        }
+    }
+}

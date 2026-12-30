@@ -8,3 +8,8 @@ forced quit. No PID file, shell, process-name kill or credential-bearing argv.
 A supervisor crash itself is a residual risk. Do not take over a surviving
 process by port. Warn on conflicts. Include this process in all memory totals
 and compare with standalone Xray before approval. No third-party libraries.
+
+The C ABI additionally borrows NUL-terminated input for synchronous validation.
+Swift checks for embedded NUL first. The Rust parser returns only a scalar to
+the UI. Inside the supervisor it builds the flat outbound settings required by
+Xray v26.12.22. The M0 fixtures now use the exact same parser and serializer.
