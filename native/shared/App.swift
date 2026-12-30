@@ -9,7 +9,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var nodes: [Node] = []
     var selected: Int?
     var ports = Ports("10809","10808")!
-    var session: CoreSession?
+    var session: CoreSession? {
+        didSet {
+            let center = NSWorkspace.shared.notificationCenter
+            center.removeObserver(self,name:NSWorkspace.didWakeNotification,object:nil)
+            if session != nil {
+                center.addObserver(self,selector:#selector(woke(_:)),name:NSWorkspace.didWakeNotification,object:nil)
+            }
+        }
+    }
+
+    @objc private func woke(_ event: Notification) {
+        // Local verification only. A failed check never starts another core.
+        guard !busy, session != nil else { return }
+        connect { _ in }
+    }
+
     var gate = Gate()
     var history: [String] = []
     var updating = false
@@ -110,7 +125,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func disconnect() {
         restoreNetwork()
         let old = session
-        session = nil
+        if old != nil { session = nil }
         old?.stop()
         refresh()
     }
