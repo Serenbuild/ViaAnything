@@ -1,5 +1,9 @@
 # ViaAnything
 
+> **Via Integrated · 原生测试分支**（macOS 14+，仅 Apple Silicon）
+> 请使用[独立构建、使用及回滚说明](native/README.md)。原版安装器不安装本测试包。
+> 仅供测试，真机流量、内存和长测仍需验证。下方发布信息适用于原版。
+
 [![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
@@ -137,3 +141,10 @@ npm run build
 **隐私与安全：** 不要把访问令牌、Cookie、邮箱、认证密钥或完整敏感日志上传到 Issues。macOS helper 需要非 App Sandbox 环境传入新进程启动变量。当前版本不支持凭据管理、云同步或强制代理劫持。
 
 [MIT License](LICENSE) · [提交问题或建议](https://github.com/Serenbuild/ViaAnything/issues)
+
+## 集成版实验分支 · M0
+
+在 macOS 14+ Apple Silicon 上运行 `bash native/m0/build.sh`，再运行
+`native/m0/build/Prototype`。选择来源后可预览两类绑定的下一步检查。
+原型不连接端点、不启动应用或内核。仅在勾选「记住选择」时保存来源，取消勾选即可清除。
+关闭窗口即退出。参见[基线实验步骤](tools/m0/README.md)。旧版启动器、安装器与配置保持原样。

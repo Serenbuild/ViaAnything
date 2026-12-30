@@ -1,5 +1,10 @@
 # ViaAnything
 
+> **Via Integrated · native test branch** for macOS 14+ on Apple Silicon only.
+> See [build, usage and rollback](native/README.md). The existing installer
+> targets the original release described below. Device traffic, memory and
+> endurance results are pending.
+
 [![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
@@ -137,3 +142,12 @@ Documentation: [Architecture and security](docs/architecture.md) · [Test strate
 **Privacy:** Never post access tokens, cookies, credentials or raw sensitive logs in Issues. The macOS launch helper must run outside App Sandbox to inject new-process settings. Cloud sync, credential storage and forced packet interception are not part of this version.
 
 [MIT License](LICENSE) · [Open an issue](https://github.com/Serenbuild/ViaAnything/issues)
+
+## Experimental branch · Integrated M0
+
+On Apple Silicon macOS 14+, run `bash native/m0/build.sh` then
+`native/m0/build/Prototype`. Choose a source and preview the next check for
+either binding. No real endpoints, apps or kernels are started. Only the
+optional source choice persists. Uncheck **Remember my choice** to clear it.
+Close the window to exit. See the [measurement procedure](tools/m0/README.md).
+The original launcher, installer and settings remain untouched.

@@ -27,6 +27,16 @@ jobs:
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
+      - name: Native M0 · arm64 build, sampler and Swift/Rust contract
+        if: runner.arch == 'ARM64'
+        run: bash native/m0/build.sh
+      - name: Build and smoke-test the native Apple Silicon test bundle
+        if: runner.arch == 'ARM64'
+        run: |
+          archive="$RUNNER_TEMP/Xray-macos-arm64-v8a.zip"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-time 120 \
+            https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-macos-arm64-v8a.zip -o "$archive"
+          bash native/build.sh "$archive"
       - name: Install JavaScript dependencies
         run: npm ci --no-audit --no-fund
       - name: Developer preflight unit tests
@@ -63,3 +73,13 @@ jobs:
           test -f src-tauri/target/release/bundle/macos/ViaAnything.app/Contents/Resources/bin/viaanything-macos-helper
           echo "Unsigned macOS app and native launcher are bundled correctly."
 
+
+      - name: Attach native test bundle only
+        if: runner.arch == 'ARM64'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: native-arm64-test
+          path: native/build/artifacts/
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
