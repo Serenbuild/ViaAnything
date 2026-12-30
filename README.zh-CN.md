@@ -1,5 +1,9 @@
 # ViaAnything
 
+> **Via Lite · 原生测试分支**（macOS 14+，仅 Apple Silicon）
+> 请使用[独立构建、使用及回滚说明](native/README.md)。原版安装器不安装本测试包。
+> 仅供测试，真机流量、内存和长测仍需验证。下方发布信息适用于原版。
+
 [![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
