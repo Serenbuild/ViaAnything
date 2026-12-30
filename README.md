@@ -1,5 +1,10 @@
 # ViaAnything
 
+> **Via Integrated · native test branch** for macOS 14+ on Apple Silicon only.
+> See [build, usage and rollback](native/README.md). The existing installer
+> targets the original release described below. Device traffic, memory and
+> endurance results are pending.
+
 [![macOS CI](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Serenbuild/ViaAnything/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Serenbuild/ViaAnything?include_prereleases&style=flat&label=release)](https://github.com/Serenbuild/ViaAnything/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat)](LICENSE)
