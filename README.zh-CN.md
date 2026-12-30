@@ -137,3 +137,10 @@ npm run build
 **隐私与安全：** 不要把访问令牌、Cookie、邮箱、认证密钥或完整敏感日志上传到 Issues。macOS helper 需要非 App Sandbox 环境传入新进程启动变量。当前版本不支持凭据管理、云同步或强制代理劫持。
 
 [MIT License](LICENSE) · [提交问题或建议](https://github.com/Serenbuild/ViaAnything/issues)
+
+## 集成版实验分支 · M0
+
+在 macOS 14+ Apple Silicon 上运行 `bash native/m0/build.sh`，再运行
+`native/m0/build/Prototype`。选择来源后可预览两类绑定的下一步检查。
+原型不连接端点、不启动应用或内核。仅在勾选「记住选择」时保存来源，取消勾选即可清除。
+关闭窗口即退出。参见[基线实验步骤](tools/m0/README.md)。旧版启动器、安装器与配置保持原样。

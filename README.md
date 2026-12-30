@@ -137,3 +137,12 @@ Documentation: [Architecture and security](docs/architecture.md) · [Test strate
 **Privacy:** Never post access tokens, cookies, credentials or raw sensitive logs in Issues. The macOS launch helper must run outside App Sandbox to inject new-process settings. Cloud sync, credential storage and forced packet interception are not part of this version.
 
 [MIT License](LICENSE) · [Open an issue](https://github.com/Serenbuild/ViaAnything/issues)
+
+## Experimental branch · Integrated M0
+
+On Apple Silicon macOS 14+, run `bash native/m0/build.sh` then
+`native/m0/build/Prototype`. Choose a source and preview the next check for
+either binding. No real endpoints, apps or kernels are started. Only the
+optional source choice persists. Uncheck **Remember my choice** to clear it.
+Close the window to exit. See the [measurement procedure](tools/m0/README.md).
+The original launcher, installer and settings remain untouched.
