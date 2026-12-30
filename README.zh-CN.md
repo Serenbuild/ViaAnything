@@ -137,3 +137,10 @@ npm run build
 **隐私与安全：** 不要把访问令牌、Cookie、邮箱、认证密钥或完整敏感日志上传到 Issues。macOS helper 需要非 App Sandbox 环境传入新进程启动变量。当前版本不支持凭据管理、云同步或强制代理劫持。
 
 [MIT License](LICENSE) · [提交问题或建议](https://github.com/Serenbuild/ViaAnything/issues)
+
+## 轻量版实验分支 · M0
+
+在 macOS 14+ Apple Silicon 上运行 `bash native/m0/build.sh`，再运行
+`native/m0/build/Prototype`。从菜单栏 **Via Lite → 本地端口** 校验本次会话的回环端口。
+关窗释放编辑视图，从菜单栏退出。原型不会启动代理或修改系统设置。
+参见[基线实验步骤](tools/m0/README.md)。原启动器与安装器保留作对照。
